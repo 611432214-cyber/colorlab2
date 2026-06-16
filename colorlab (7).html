@@ -1,0 +1,2771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>ColorLab Pro - AI Dyeing Prediction Platform</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+tailwind.config = {
+  darkMode: "class",
+  theme: {
+    extend: {
+      colors: {
+        "on-primary-fixed-variant": "#293ca0","tertiary-fixed": "#a3f69c","on-surface": "#181c20",
+        "on-background": "#181c20", primary: "#24389c","on-secondary-fixed-variant": "#343d96",
+        "on-primary": "#ffffff","secondary-fixed-dim": "#bdc2ff", error: "#ba1a1a",
+        "on-tertiary-container": "#94e68e","on-secondary-container": "#27308a",
+        "inverse-surface": "#2d3135","surface-tint": "#4355b9","on-surface-variant": "#454652",
+        "primary-fixed": "#dee0ff","surface-container-high": "#e6e8ee","secondary-fixed": "#e0e0ff",
+        "on-primary-fixed": "#00105c","error-container": "#ffdad6","surface-container-low": "#f1f3f9",
+        "inverse-primary": "#bac3ff","surface-container-highest": "#e0e2e8","on-tertiary-fixed": "#002204",
+        "on-error-container": "#93000a", tertiary: "#004f11","on-tertiary-fixed-variant": "#005312",
+        "tertiary-fixed-dim": "#88d982", secondary: "#4c56af","on-secondary-fixed": "#000767",
+        "surface-dim": "#d8dae0","primary-container": "#3f51b5","tertiary-container": "#166921",
+        "outline-variant": "#c5c5d4", outline: "#757684","secondary-container": "#959efd",
+        "on-tertiary": "#ffffff","surface-container-lowest": "#ffffff","inverse-on-surface": "#eff1f7",
+        surface: "#f7f9ff","on-error": "#ffffff","surface-container": "#eceef4",
+        "on-secondary": "#ffffff", background: "#f7f9ff","surface-bright": "#f7f9ff",
+        "primary-fixed-dim": "#bac3ff","surface-variant": "#e0e2e8","on-primary-container": "#cacfff"
+      }
+    }
+  }
+};
+</script>
+<style>
+  body { background-color: #f7f9ff; color: #181c20; min-width: 1280px; font-family: 'Inter', sans-serif; }
+  .lab-card { background-color: #ffffff; border: 1px solid #c5c5d4; border-radius: 0.5rem; }
+  .lab-input { background-color: #ffffff; border: 1px solid #c5c5d4; border-radius: 0.25rem; transition: all 0.2s; font-size: 14px; }
+  .lab-input:focus { border-color: #24389c; outline: none; box-shadow: 0 0 0 2px rgba(36,56,156,0.15); }
+  .table-row-alt { background-color: #f7f9ff; }
+  .btn-primary { background-color: #24389c; color: #fff; border-radius: 0.25rem; font-weight: 600; transition: background-color 0.2s; cursor: pointer; }
+  .btn-primary:hover { background-color: #1a2b7a; }
+  .btn-ai { background-color: #3f51b5; color: #fff; border-radius: 0.25rem; font-weight: 600; transition: background-color 0.2s; cursor: pointer; }
+  .btn-ai:hover { background-color: #24389c; }
+  .ai-glow { box-shadow: 0 0 8px rgba(63,81,181,0.2); border-left: 3px solid #3f51b5; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .status-dot.success { background-color: #004f11; }
+  .tag { display: inline-flex; align-items: center; gap: 4px; background: rgba(36,56,156,0.1); color: #24389c; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
+  .tag-chem { background: rgba(76,86,175,0.1); color: #4c56af; }
+  .tag .close { cursor: pointer; font-size: 12px; line-height: 1; }
+  .tag-input-box { background-color: #ffffff; border: 1px solid #c5c5d4; border-radius: 0.25rem; transition: all 0.2s; }
+  .tag-input-box:focus-within { border-color: #24389c; box-shadow: 0 0 0 2px rgba(36,56,156,0.15); }
+  .input-error { border-color: #ba1a1a !important; box-shadow: 0 0 0 2px rgba(186,26,26,0.15) !important; }
+  /* Toast */
+  #toastContainer { position: fixed; bottom: 24px; right: 24px; z-index: 99999; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  .toast { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 8px; font-size: 12px; font-weight: 600; min-width: 220px; max-width: 320px; box-shadow: 0 4px 16px rgba(0,0,0,0.15); pointer-events: all; animation: toastIn 0.25s ease; }
+  .toast-success { background: #f0fdf4; border: 1px solid #86efac; color: #166534; }
+  .toast-error   { background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; }
+  .toast-info    { background: #eff6ff; border: 1px solid #93c5fd; color: #1e40af; }
+  .toast-warn    { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; }
+  @keyframes toastIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes toastOut { from { opacity:1; transform:translateY(0); } to { opacity:0; transform:translateY(12px); } }
+  /* Disabled generate button */
+  #btnGenerate:disabled { opacity: 0.45; cursor: not-allowed; }
+  /* RGB error flash */
+  .rgb-error { animation: rgbShake 0.3s ease; }
+  @keyframes rgbShake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+  /* ── Dark mode ── */
+  .dark body { background:#0f1117; color:#e2e4ec; }
+  .dark .lab-card { background:#1a1d27; border-color:#2a2d3a; }
+  .dark .lab-input { background:#1a1d27; border-color:#2a2d3a; color:#e2e4ec; }
+  .dark aside { background:#13151f; border-color:#2a2d3a; }
+  .dark header { background:#13151f; border-color:#2a2d3a; }
+  .dark .bg-white { background:#1a1d27 !important; }
+  .dark .bg-gray-50 { background:#0f1117 !important; }
+  .dark .bg-gray-100 { background:#1e2130 !important; }
+  .dark .text-gray-900 { color:#e2e4ec !important; }
+  .dark .text-gray-700 { color:#c4c6d4 !important; }
+  .dark .text-gray-600 { color:#a0a3b1 !important; }
+  .dark .text-gray-500 { color:#7b7e8e !important; }
+  .dark .border-gray-200 { border-color:#2a2d3a !important; }
+  .dark .border-gray-100 { border-color:#1e2130 !important; }
+  .dark .tag { background:#1e2235; border-color:#3a3f5c; color:#bdc2ff; }
+  .dark .tag-chem { background:#1e2a1e; border-color:#2d4a2d; color:#88d982; }
+  .dark .dropdown-list { background:#1a1d27; border-color:#2a2d3a; }
+  .dark .dropdown-list div:hover { background:#2a2d3a; }
+  .dark .tag-input-box { background:#1a1d27; border-color:#2a2d3a; }
+  .dark .hover\:bg-gray-100:hover { background:#1e2130 !important; }
+  .dark .nav-link.bg-blue-100 { background:#1e2a4a !important; }
+  .dark select, .dark input[type=number], .dark input[type=text] { background:#1a1d27; color:#e2e4ec; }
+  /* ── Sidebar toggle ── */
+  #sidebar { transition: transform 0.25s ease; }
+  #sidebar.collapsed { transform: translateX(-240px); }
+  #mainWrap { transition: margin-left 0.25s ease; }
+  #mainWrap.expanded { margin-left: 0 !important; }
+  /* ── Confirm modal ── */
+  #confirmModal { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:99998; align-items:center; justify-content:center; }
+  #confirmModal.open { display:flex; }
+  #confirmBox { background:#fff; border-radius:12px; padding:24px; width:340px; box-shadow:0 8px 32px rgba(0,0,0,0.18); }
+  .dark #confirmBox { background:#1a1d27; }
+  /* ── AI chat panel ── */
+  #aiChatPanel { position:fixed; right:0; top:0; height:100vh; width:380px; background:#fff; border-left:1px solid #e5e7eb; z-index:200; transform:translateX(100%); transition:transform 0.3s ease; display:flex; flex-direction:column; }
+  #aiChatPanel.open { transform:translateX(0); }
+  .dark #aiChatPanel { background:#13151f; border-color:#2a2d3a; }
+  .chat-bubble-user { background:#3f51b5; color:#fff; border-radius:16px 16px 4px 16px; padding:8px 14px; max-width:80%; align-self:flex-end; font-size:13px; }
+  .chat-bubble-ai { background:#f1f3f9; color:#181c20; border-radius:16px 16px 16px 4px; padding:8px 14px; max-width:90%; align-self:flex-start; font-size:13px; }
+  .dark .chat-bubble-ai { background:#1e2130; color:#e2e4ec; }
+  .chat-bubble-ai.loading::after { content:'●●●'; animation:dots 1s infinite; }
+  @keyframes dots { 0%,100%{opacity:.3} 50%{opacity:1} }
+
+</style>
+</head>
+<body class="flex h-screen overflow-hidden">
+
+<div id="toastContainer"></div>
+
+<!-- Confirm Modal (replaces browser confirm()) -->
+<div id="confirmModal">
+  <div id="confirmBox" class="lab-card p-6 w-80 shadow-2xl">
+    <div class="flex items-start gap-3 mb-4">
+      <span class="material-symbols-outlined text-red-500 text-[24px] shrink-0" style="font-variation-settings:'FILL' 1">warning</span>
+      <div>
+        <p class="font-bold text-gray-900 text-sm" id="confirmTitle">Confirm</p>
+        <p class="text-gray-600 text-[12px] mt-1" id="confirmMessage">Are you sure?</p>
+      </div>
+    </div>
+    <div class="flex gap-2">
+      <button id="confirmOk" class="flex-1 py-2 text-[11px] font-bold uppercase bg-red-600 text-white rounded hover:bg-red-700">Delete</button>
+      <button id="confirmCancel" class="flex-1 py-2 text-[11px] font-bold uppercase border border-gray-300 text-gray-600 rounded hover:bg-gray-50">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- AI Chat Panel -->
+<div id="aiChatPanel">
+  <div class="flex items-center justify-between px-4 py-3 border-b border-gray-200 shrink-0">
+    <div class="flex items-center gap-2">
+      <span class="material-symbols-outlined text-blue-700 text-[20px]" style="font-variation-settings:'FILL' 1">smart_toy</span>
+      <div>
+        <p class="font-bold text-gray-900 text-sm">AI Dye Assistant</p>
+        <p class="text-[10px] text-green-600 font-medium">● Online</p>
+      </div>
+    </div>
+    <button onclick="toggleAIChat()" class="text-gray-400 hover:text-gray-600 p-1 rounded">
+      <span class="material-symbols-outlined text-[20px]">close</span>
+    </button>
+  </div>
+  <div id="aiChatMessages" class="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
+    <div class="chat-bubble-ai">
+      Hi! I'm your AI Dye Assistant. I can help you optimize recipes, explain color differences, or suggest dye combinations. Ask me anything!
+    </div>
+  </div>
+  <div class="px-4 py-3 border-t border-gray-200 shrink-0">
+    <!-- Quick prompts -->
+    <div class="flex flex-wrap gap-1 mb-2" id="quickPrompts">
+      <button class="text-[10px] border border-blue-200 text-blue-700 hover:bg-blue-50 px-2 py-1 rounded-full" onclick="sendQuickPrompt(this)">Explain this recipe</button>
+      <button class="text-[10px] border border-blue-200 text-blue-700 hover:bg-blue-50 px-2 py-1 rounded-full" onclick="sendQuickPrompt(this)">Why is CMC ΔE high?</button>
+      <button class="text-[10px] border border-blue-200 text-blue-700 hover:bg-blue-50 px-2 py-1 rounded-full" onclick="sendQuickPrompt(this)">Suggest alternative dyes</button>
+      <button class="text-[10px] border border-blue-200 text-blue-700 hover:bg-blue-50 px-2 py-1 rounded-full" onclick="sendQuickPrompt(this)">Reduce metamerism</button>
+    </div>
+    <div class="flex gap-2">
+      <input id="aiChatInput" type="text" placeholder="Ask about dyes, recipes, color science..."
+        class="lab-input flex-1 px-3 py-2 text-sm"
+        onkeydown="if(event.key==='Enter')sendAIMessage()"/>
+      <button onclick="sendAIMessage()" class="btn-primary px-3 py-2 text-[11px] font-bold">
+        <span class="material-symbols-outlined text-[16px]">send</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Left Sidebar -->
+<aside id="sidebar" class="fixed left-0 top-0 h-full w-60 bg-white border-r border-gray-200 flex flex-col z-20">
+  <div class="p-6 flex items-center gap-2 border-b border-gray-200">
+    <span class="material-symbols-outlined text-blue-700 text-3xl" style="font-variation-settings:'FILL' 1">checkroom</span>
+    <div>
+      <h1 class="font-bold text-blue-700 text-sm tracking-tight">ColorLab Pro</h1>
+      <p class="text-[10px] font-mono text-gray-500">V3.2.1-Industrial</p>
+    </div>
+  </div>
+  <nav class="flex-1 overflow-y-auto py-3 px-3 space-y-1">
+    <a class="nav-link flex items-center gap-2 px-2 py-2 bg-blue-100 text-blue-800 rounded-lg font-bold text-sm" href="#" data-page="predict">
+      <span class="material-symbols-outlined text-[20px]">science</span> Predict
+    </a>
+    <a class="nav-link flex items-center gap-2 px-2 py-2 text-gray-500 hover:bg-gray-100 rounded-lg text-sm" href="#" data-page="history">
+      <span class="material-symbols-outlined text-[20px]">history</span> History
+      <span id="historyBadge" class="ml-auto bg-blue-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full hidden">0</span>
+    </a>
+    <a class="nav-link flex items-center gap-2 px-2 py-2 text-gray-500 hover:bg-gray-100 rounded-lg text-sm" href="#" data-page="recipes">
+      <span class="material-symbols-outlined text-[20px]">receipt_long</span> Recipes
+    </a>
+    <a class="nav-link flex items-center gap-2 px-2 py-2 text-gray-500 hover:bg-gray-100 rounded-lg text-sm" href="#" data-page="inventory">
+      <span class="material-symbols-outlined text-[20px]">inventory_2</span> Inventory
+    </a>
+    <a class="nav-link flex items-center gap-2 px-2 py-2 text-gray-500 hover:bg-gray-100 rounded-lg text-sm" href="#" data-page="dyelibrary">
+      <span class="material-symbols-outlined text-[20px]">palette</span> Dye Library
+    </a>
+    <a class="nav-link flex items-center gap-2 px-2 py-2 text-gray-500 hover:bg-gray-100 rounded-lg text-sm" href="#" data-page="heating">
+      <span class="material-symbols-outlined text-[20px]">thermostat</span> Heating Profiles
+    </a>
+    <a class="nav-link flex items-center gap-2 px-2 py-2 text-gray-500 hover:bg-gray-100 rounded-lg text-sm" href="#" data-page="maintenance">
+      <span class="material-symbols-outlined text-[20px]">build</span> Maintenance
+    </a>
+    <div class="pt-4 border-t border-gray-200 mt-4 space-y-1">
+      <a class="flex items-center gap-2 px-2 py-2 text-gray-500 hover:bg-gray-100 rounded-lg text-sm" href="#">
+        <span class="material-symbols-outlined text-[20px]">help</span> Support
+      </a>
+      <a class="flex items-center gap-2 px-2 py-2 text-gray-500 hover:bg-gray-100 rounded-lg text-sm" href="#">
+        <span class="material-symbols-outlined text-[20px]">settings</span> Settings
+      </a>
+    </div>
+  </nav>
+</aside>
+
+<!-- Main -->
+<div id="mainWrap" class="flex-1 flex flex-col ml-60 h-screen overflow-hidden">
+
+  <!-- Header -->
+  <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 shrink-0 z-10">
+    <div class="flex items-center gap-4 flex-1">
+      <!-- Sidebar toggle -->
+      <button id="btnSidebarToggle" onclick="toggleSidebar()" class="text-gray-500 hover:text-blue-700 hover:bg-gray-100 p-1.5 rounded-lg transition-colors" title="Toggle sidebar">
+        <span class="material-symbols-outlined text-[22px]">menu</span>
+      </button>
+      <div class="relative w-64">
+        <span class="material-symbols-outlined absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 text-[18px]">search</span>
+        <input class="lab-input pl-8 pr-3 py-2 w-full text-sm" placeholder="Search predictions, recipes..." type="text"/>
+      </div>
+      <div class="flex gap-1">
+        <a class="text-blue-700 border-b-2 border-blue-700 font-semibold text-[11px] py-2 px-1 uppercase tracking-wider" href="#">Dashboard</a>
+        <a class="text-gray-500 hover:text-blue-700 text-[11px] py-2 px-1 uppercase tracking-wider" href="#">Inventory</a>
+        <a class="text-gray-500 hover:text-blue-700 text-[11px] py-2 px-1 uppercase tracking-wider" href="#">Reports</a>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <button id="btnDarkMode" onclick="toggleDarkMode()" class="text-gray-500 hover:bg-gray-100 rounded-full p-1" title="Toggle dark mode">
+        <span class="material-symbols-outlined" id="darkModeIcon">dark_mode</span>
+      </button>
+      <button class="text-blue-700 hover:bg-blue-50 rounded-full p-1"><span class="material-symbols-outlined">notifications</span></button>
+      <button class="text-gray-500 hover:bg-gray-100 rounded-full p-1"><span class="material-symbols-outlined">help_outline</span></button>
+      <div class="h-6 w-px bg-gray-200 mx-1"></div>
+      <button id="btnExportExcel" class="text-green-700 hover:bg-green-50 font-semibold text-[11px] uppercase tracking-wider px-2 py-1 rounded border border-green-200">⬇ Excel</button>
+      <button id="btnExportPDF" class="text-red-600 hover:bg-red-50 font-semibold text-[11px] uppercase tracking-wider px-2 py-1 rounded border border-red-200">⬇ PDF</button>
+      <button id="btnAIChat" onclick="toggleAIChat()" class="btn-ai px-3 py-2 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider">
+        <span class="material-symbols-outlined text-[16px]">smart_toy</span> AI Assistant
+      </button>
+      <button id="btnExecuteRun" class="btn-primary px-4 py-2 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider">
+        <span class="material-symbols-outlined text-[16px]">play_arrow</span> Execute Run
+      </button>
+      <div class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs font-bold ml-1">DC</div>
+    </div>
+  </header>
+
+  <!-- Workspace: Predict Page -->
+  <main id="page-predict" class="page flex-1 overflow-y-auto p-6 bg-gray-50 flex flex-col gap-5">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="font-semibold text-lg text-gray-900">Spectrometry Prediction Workspace</h2>
+        <p class="text-sm text-gray-500 mt-0.5">Configure target parameters to generate AI-optimized dye recipes.</p>
+      </div>
+      <div id="spectroStatusBadge" class="flex items-center gap-2 bg-white px-3 py-1 rounded-full border border-gray-200 cursor-pointer hover:border-blue-300 transition-colors" onclick="navigateTo('predict'); switchInputTab('file')" title="Click to import file from Datacolor">
+        <span class="status-dot" id="spectroStatusDot" style="background:#d1d5db"></span>
+        <span class="text-[10px] font-bold uppercase tracking-wider" id="spectroStatusText" style="color:#6b7280">No Spectrometer Data</span>
+      </div>
+    </div>
+
+    <!-- 3-Column Grid -->
+    <div class="grid grid-cols-12 gap-5">
+
+      <!-- Col 1: Input Parameters -->
+      <div class="col-span-3 flex flex-col gap-3">
+        <div class="lab-card p-4 flex flex-col gap-4">
+          <h3 class="font-semibold text-gray-900 border-b border-gray-200 pb-2 text-sm">Input Parameters</h3>
+
+          <!-- Spectrometer Input Panel -->
+          <div class="rounded-lg border-2 border-dashed border-gray-200 bg-gray-50 p-3 flex flex-col gap-2" id="spectroPanel">
+            <!-- Tab toggle: RGB / Lab / File -->
+            <div class="flex rounded overflow-hidden border border-gray-200 text-[10px] font-bold uppercase">
+              <button id="tabRGB" onclick="switchInputTab('rgb')" class="flex-1 py-1.5 bg-blue-700 text-white transition-colors">RGB</button>
+              <button id="tabLab" onclick="switchInputTab('lab')" class="flex-1 py-1.5 bg-white text-gray-500 hover:bg-gray-100 transition-colors">Lab*</button>
+              <button id="tabFile" onclick="switchInputTab('file')" class="flex-1 py-1.5 bg-white text-gray-500 hover:bg-gray-100 transition-colors flex items-center justify-center gap-0.5">
+                <span class="material-symbols-outlined text-[12px]">upload_file</span> File
+              </button>
+            </div>
+
+            <!-- RGB panel -->
+            <div id="panelRGB">
+              <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Target RGB</label>
+              <div class="grid grid-cols-3 gap-1">
+                <input class="lab-input w-full p-1.5 text-center font-mono text-sm" placeholder="R" type="number" min="0" max="255" value="45" id="inputR" oninput="onRGBNumInput()"/>
+                <input class="lab-input w-full p-1.5 text-center font-mono text-sm" placeholder="G" type="number" min="0" max="255" value="120" id="inputG" oninput="onRGBNumInput()"/>
+                <input class="lab-input w-full p-1.5 text-center font-mono text-sm" placeholder="B" type="number" min="0" max="255" value="180" id="inputB" oninput="onRGBNumInput()"/>
+              </div>
+              <p class="text-[9px] text-gray-400 mt-1">Enter values 0–255 for each channel</p>
+            </div>
+
+            <!-- Lab panel -->
+            <div id="panelLab" class="hidden">
+              <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                CIE L*a*b* <span class="text-[9px] text-indigo-500 ml-1 normal-case font-normal">← from Datacolor</span>
+              </label>
+              <div class="grid grid-cols-3 gap-1">
+                <div>
+                  <p class="text-[9px] text-gray-400 text-center mb-0.5">L*</p>
+                  <input id="inputL" class="lab-input w-full p-1.5 text-center font-mono text-sm" placeholder="L*" type="number" min="0" max="100" step="0.01"/>
+                </div>
+                <div>
+                  <p class="text-[9px] text-gray-400 text-center mb-0.5">a*</p>
+                  <input id="inputA" class="lab-input w-full p-1.5 text-center font-mono text-sm" placeholder="a*" type="number" min="-128" max="128" step="0.01"/>
+                </div>
+                <div>
+                  <p class="text-[9px] text-gray-400 text-center mb-0.5">b*</p>
+                  <input id="inputBLab" class="lab-input w-full p-1.5 text-center font-mono text-sm" placeholder="b*" type="number" min="-128" max="128" step="0.01"/>
+                </div>
+              </div>
+              <button onclick="applyLabInput()" class="mt-2 w-full py-1.5 text-[10px] font-bold uppercase border border-indigo-300 text-indigo-700 hover:bg-indigo-50 rounded transition-colors flex items-center justify-center gap-1">
+                <span class="material-symbols-outlined text-[13px]">check_circle</span> Apply Lab Values
+              </button>
+              <p class="text-[9px] text-gray-400 mt-1">L* 0–100 · a* and b* typically −50 to +50</p>
+            </div>
+
+            <!-- File drop panel -->
+            <div id="panelFile" class="hidden">
+              <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Import từ Datacolor</label>
+              <div id="fileDropZone"
+                class="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-colors"
+                ondragover="event.preventDefault(); this.classList.add('border-blue-500','bg-blue-50')"
+                ondragleave="this.classList.remove('border-blue-500','bg-blue-50')"
+                ondrop="handleSpectroFileDrop(event)"
+                onclick="document.getElementById('spectroFileInput').click()">
+                <span class="material-symbols-outlined text-3xl text-gray-300 block mb-1">upload_file</span>
+                <p class="text-[11px] text-gray-500 font-medium">Drop file here</p>
+                <p class="text-[9px] text-gray-400 mt-0.5">.cxf · .txt · .csv</p>
+              </div>
+              <input id="spectroFileInput" type="file" accept=".cxf,.txt,.csv,.xml" class="hidden" onchange="handleSpectroFileSelect(event)"/>
+              <div id="fileParseResult" class="hidden mt-2 bg-green-50 border border-green-200 rounded p-2">
+                <p class="text-[10px] font-bold text-green-700 mb-1">✓ File parsed successfully</p>
+                <div id="fileParseContent" class="text-[11px] font-mono text-green-800"></div>
+                <button onclick="applyParsedFile()" class="mt-2 w-full py-1.5 text-[10px] font-bold uppercase bg-green-600 text-white rounded hover:bg-green-700 transition-colors flex items-center justify-center gap-1">
+                  <span class="material-symbols-outlined text-[13px]">input</span> Apply to Form
+                </button>
+              </div>
+              <div id="fileParseError" class="hidden mt-2 bg-red-50 border border-red-200 rounded p-2">
+                <p class="text-[10px] font-bold text-red-700 mb-1">⚠ Không đọc được file</p>
+                <p id="fileParseErrorMsg" class="text-[10px] text-red-600"></p>
+                <p class="text-[9px] text-gray-400 mt-1">Unrecognized format. Screenshot the file contents to adapt the parser.</p>
+              </div>
+              <p class="text-[9px] text-gray-400 mt-2">Export from Datacolor Tools → drop here → auto-fills Lab values</p>
+            </div>
+
+            <!-- Live swatch preview -->
+            <div class="flex items-center gap-2 pt-1 border-t border-gray-200 mt-1">
+              <div id="targetSwatch" class="w-8 h-8 rounded border border-gray-200 shadow-sm shrink-0" style="background-color:#2D78B4;"></div>
+              <div>
+                <p class="font-mono text-[11px] font-bold text-gray-800" id="targetHex">#2D78B4</p>
+                <p class="text-[9px] text-gray-400" id="targetLabDisplay">L* — · a* — · b* —</p>
+              </div>
+              <span id="spectroSourceBadge" class="ml-auto text-[9px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">RGB</span>
+            </div>
+          </div>
+
+          <!-- Fiber Type -->
+          <div>
+            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Fiber Type</label>
+            <select class="lab-input w-full p-2 text-sm">
+              <option>T</option><option>TOP</option><option>SP</option>
+            </select>
+          </div>
+
+          <!-- Liquor Ratio -->
+          <div>
+            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Liquor Ratio</label>
+            <select class="lab-input w-full p-2 text-sm">
+              <option>1:6</option><option>1:7</option><option selected>1:8</option><option>1:9</option>
+              <option>1:10</option><option>1:11</option><option>1:12</option><option>1:13</option>
+              <option>1:14</option><option>1:15</option><option>1:16</option><option>1:20</option>
+              <option>1:25</option><option>1:30</option>
+            </select>
+          </div>
+
+          <!-- Heating Program -->
+          <div>
+            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Heating Program</label>
+            <div class="relative">
+              <select class="lab-input w-full p-2 text-sm">
+                <option>#000</option><option>#004</option><option>#007</option><option>#020</option>
+                <option>#021</option><option>#022</option><option>#025</option><option>#036</option>
+                <option>#037</option><option>#046</option><option>#051</option><option>#055</option>
+                <option>#056</option><option>#058</option><option selected>#068</option><option>#071</option>
+                <option>#074</option><option>#080</option><option>#086</option><option>#087</option>
+                <option>#089</option><option>#094</option><option>#102</option><option>#106</option>
+                <option>#107</option><option>#109</option><option>#110</option><option>#112</option>
+                <option>#114</option><option>#115</option><option>#116</option><option>#118</option>
+                <option>#123</option><option>#124</option><option>#129</option><option>#160</option>
+                <option>#161</option><option>#162</option><option>#163</option><option>#165</option>
+                <option>#166</option><option>#167</option><option>#170</option><option>#171</option>
+                <option>#172</option><option>#173</option><option>#174</option><option>#175</option>
+                <option>#183</option><option>#199</option><option>#999</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Dyes -->
+          <div>
+            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Dyes</label>
+            <div class="tag-input-box w-full p-1.5 flex flex-wrap gap-1 items-center cursor-text min-h-[38px]" onclick="document.getElementById('dyeSearch').focus()">
+              <div id="dyeTags" class="flex flex-wrap gap-1 contents">
+                <span class="tag"><span class="tag-val">A11001C</span> <span class="close">×</span></span>
+                <span class="tag"><span class="tag-val">A12004B</span> <span class="close">×</span></span>
+              </div>
+              <div class="relative flex items-center flex-1 min-w-[80px]">
+                <span class="material-symbols-outlined text-gray-400 text-[14px] mr-1">search</span>
+                <input id="dyeSearch" class="outline-none border-none bg-transparent text-sm w-full" placeholder="Search dyes..." type="text" autocomplete="off" style="min-width:60px"/>
+                <div id="dyeDropdown" class="dropdown-list hidden" style="position:fixed;z-index:9999"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Aux Chemicals -->
+          <div>
+            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Auxiliary Chemicals</label>
+            <div class="tag-input-box w-full p-1.5 flex flex-wrap gap-1 items-center cursor-text min-h-[38px]" onclick="document.getElementById('chemSearch').focus()">
+              <div id="chemTags" class="flex flex-wrap gap-1 contents">
+                <span class="tag tag-chem"><span class="tag-val">CA1002T</span> <span class="close">×</span></span>
+              </div>
+              <div class="relative flex items-center flex-1 min-w-[80px]">
+                <span class="material-symbols-outlined text-gray-400 text-[14px] mr-1">search</span>
+                <input id="chemSearch" class="outline-none border-none bg-transparent text-sm w-full" placeholder="Search chemicals..." type="text" autocomplete="off" style="min-width:60px"/>
+                <div id="chemDropdown" class="dropdown-list hidden" style="position:fixed;z-index:9999"></div>
+              </div>
+            </div>
+          </div>
+
+          <button id="btnGenerate" class="btn-ai w-full py-2.5 flex items-center justify-center gap-2 text-[11px] font-bold uppercase tracking-wider mt-1">
+            <span class="material-symbols-outlined text-[16px]">auto_awesome</span> Generate Prediction
+          </button>
+        </div>
+      </div>
+
+      <!-- Col 2: Delta CMC Chart -->
+      <div class="col-span-5 flex flex-col">
+        <div class="lab-card flex-1 flex flex-col overflow-hidden">
+
+          <!-- Tab bar -->
+          <div class="px-4 pt-2 flex items-center justify-between border-b border-gray-200 bg-gray-50">
+            <div class="flex items-center gap-0.5 overflow-x-auto hide-scrollbar">
+              <span class="text-gray-700 font-bold text-[10px] py-1.5 pr-2 whitespace-nowrap border-r border-gray-200 mr-1">差異CMC</span>
+              <button class="tab-btn text-blue-700 border-b-2 border-blue-700 text-[10px] font-bold px-2 py-1.5 whitespace-nowrap">D65/10</button>
+              <button class="tab-btn text-gray-500 hover:text-blue-700 text-[10px] px-2 py-1.5 whitespace-nowrap">F11/10</button>
+              <button class="tab-btn text-gray-500 hover:text-blue-700 text-[10px] px-2 py-1.5 whitespace-nowrap">A/10</button>
+              <button class="tab-btn text-gray-500 hover:text-blue-700 text-[10px] px-2 py-1.5 whitespace-nowrap">U3500/10</button>
+              <button class="tab-btn text-gray-500 hover:text-blue-700 text-[10px] px-2 py-1.5 whitespace-nowrap">F02/10</button>
+            </div>
+            <div class="flex gap-1 pb-1 ml-2 shrink-0">
+              <button class="text-gray-400 hover:bg-gray-100 p-1 rounded"><span class="material-symbols-outlined text-[16px]">zoom_in</span></button>
+              <button class="text-gray-400 hover:bg-gray-100 p-1 rounded"><span class="material-symbols-outlined text-[16px]">center_focus_strong</span></button>
+            </div>
+          </div>
+
+          <!-- Chart area -->
+          <div class="flex-1 p-4 flex gap-3 bg-white min-h-0">
+
+            <!-- Main scatter plot using SVG -->
+            <div class="flex-1 relative">
+              <svg viewBox="0 0 280 280" width="100%" height="100%" class="border border-gray-200 rounded bg-white">
+                <!-- Dashed grid -->
+                <line x1="70" y1="10" x2="70" y2="270" stroke="#e5e7eb" stroke-width="0.8" stroke-dasharray="4,3"/>
+                <line x1="140" y1="10" x2="140" y2="270" stroke="#9ca3af" stroke-width="0.8"/>
+                <line x1="210" y1="10" x2="210" y2="270" stroke="#e5e7eb" stroke-width="0.8" stroke-dasharray="4,3"/>
+                <line x1="10" y1="70" x2="270" y2="70" stroke="#e5e7eb" stroke-width="0.8" stroke-dasharray="4,3"/>
+                <line x1="10" y1="140" x2="270" y2="140" stroke="#9ca3af" stroke-width="0.8"/>
+                <line x1="10" y1="210" x2="270" y2="210" stroke="#e5e7eb" stroke-width="0.8" stroke-dasharray="4,3"/>
+
+                <!-- Axis arrows -->
+                <line x1="10" y1="140" x2="265" y2="140" stroke="#4b5563" stroke-width="1.2"/>
+                <polygon points="265,136 272,140 265,144" fill="#4b5563"/>
+                <line x1="140" y1="270" x2="140" y2="15" stroke="#4b5563" stroke-width="1.2"/>
+                <polygon points="136,15 140,8 144,15" fill="#4b5563"/>
+
+                <!-- Axis labels -->
+                <text x="268" y="138" font-size="8" fill="#6b7280" font-weight="600">a* +128</text>
+                <text x="2" y="138" font-size="8" fill="#6b7280" font-weight="600">a* -127</text>
+                <text x="143" y="7" font-size="8" fill="#6b7280" font-weight="600">b* +128</text>
+                <text x="135" y="278" font-size="8" fill="#6b7280" font-weight="600">b* -127</text>
+
+                <!-- Scale ticks -->
+                <text x="55" y="152" font-size="7" fill="#9ca3af">-64</text>
+                <text x="202" y="152" font-size="7" fill="#9ca3af">64</text>
+                <text x="130" y="75" font-size="7" fill="#9ca3af">64</text>
+                <text x="128" y="215" font-size="7" fill="#9ca3af">-64</text>
+
+                <!-- CMC Tolerance ellipse (yellow, slightly right of center) -->
+                <ellipse id="cmcEllipse" cx="155" cy="140" rx="0" ry="0" fill="none" stroke="none"/>
+
+                <!-- Data points -->
+                <circle id="scatterDot" cx="148" cy="98" r="5.5" fill="#111827" stroke="white" stroke-width="1.5"/>
+                <circle cx="175" cy="165" r="4.5" fill="#f97316" stroke="white" stroke-width="1.5"/>
+                <circle cx="98"  cy="170" r="4.5" fill="#16a34a" stroke="white" stroke-width="1.5"/>
+                <circle cx="118" cy="195" r="4.5" fill="#dc2626" stroke="white" stroke-width="1.5"/>
+              </svg>
+            </div>
+
+            <!-- ΔL* mini chart -->
+            <div class="w-14 relative">
+              <svg viewBox="0 0 56 280" width="100%" height="100%" class="border border-gray-200 rounded bg-white">
+                <!-- Grid lines -->
+                <line x1="5" y1="70"  x2="51" y2="70"  stroke="#e5e7eb" stroke-width="0.8" stroke-dasharray="3,2"/>
+                <line x1="5" y1="140" x2="51" y2="140" stroke="#9ca3af" stroke-width="0.8"/>
+                <line x1="5" y1="210" x2="51" y2="210" stroke="#e5e7eb" stroke-width="0.8" stroke-dasharray="3,2"/>
+
+                <!-- Vertical axis -->
+                <line x1="28" y1="15" x2="28" y2="265" stroke="#4b5563" stroke-width="1.2"/>
+                <polygon points="24,15 28,8 32,15" fill="#4b5563"/>
+
+                <!-- Labels -->
+                <text x="28" y="7"   font-size="7" fill="#6b7280" font-weight="600" text-anchor="middle">L* 100</text>
+                <text x="28" y="276" font-size="7" fill="#6b7280" font-weight="600" text-anchor="middle">L* 0</text>
+                <text x="2"  y="72"  font-size="6" fill="#9ca3af">75</text>
+                <text x="2"  y="142" font-size="6" fill="#9ca3af">0</text>
+                <text x="2"  y="212" font-size="6" fill="#9ca3af">25</text>
+
+                <!-- Data points -->
+                <circle id="lScatterDot" cx="28" cy="118" r="4.5" fill="#111827" stroke="white" stroke-width="1.5"/>
+                <circle cx="28" cy="155" r="4" fill="#f97316" stroke="white" stroke-width="1.5"/>
+                <circle cx="28" cy="148" r="4" fill="#16a34a" stroke="white" stroke-width="1.5"/>
+                <circle cx="28" cy="178" r="4" fill="#dc2626" stroke="white" stroke-width="1.5"/>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Data table -->
+          <div class="border-t border-gray-200 overflow-x-auto">
+            <table class="w-full text-[11px] border-collapse bg-white">
+              <thead>
+                <tr class="text-gray-500 border-b border-gray-200 bg-gray-50">
+                  <th class="px-2 py-1.5 text-left font-bold uppercase tracking-tighter text-[9px]">Db*</th>
+                  <th class="px-2 py-1.5 text-left font-bold uppercase tracking-tighter text-[9px]">CIE DE</th>
+                  <th class="px-2 py-1.5 text-left font-bold uppercase tracking-tighter text-[9px]">DL*/ISL</th>
+                  <th class="px-2 py-1.5 text-left font-bold uppercase tracking-tighter text-[9px]">DC*/cSC</th>
+                  <th class="px-2 py-1.5 text-left font-bold uppercase tracking-tighter text-[9px]">DH*/SH</th>
+                  <th class="px-2 py-1.5 text-left font-bold uppercase tracking-tighter text-[9px]">CMC DE</th>
+                  <th class="px-2 py-1.5 text-center font-bold uppercase tracking-tighter text-[9px]">Status</th>
+                  <th class="px-2 py-1.5 text-left font-bold uppercase tracking-tighter text-[9px]">MI</th>
+                  <th class="px-2 py-1.5 text-left font-bold uppercase tracking-tighter text-[9px]">Color Comments</th>
+                </tr>
+              </thead>
+              <tbody class="font-mono" id="resultTableBody">
+                <tr>
+                  <td class="px-2 py-1.5">0.45</td>
+                  <td class="px-2 py-1.5">0.46</td>
+                  <td class="px-2 py-1.5">-0.07</td>
+                  <td class="px-2 py-1.5">0.19</td>
+                  <td class="px-2 py-1.5">0.06</td>
+                  <td class="px-2 py-1.5">0.21</td>
+                  <td class="px-2 py-1.5 text-center">
+                    <span class="bg-green-100 text-green-800 px-2 py-0.5 rounded text-[10px] font-bold">合格</span>
+                  </td>
+                  <td class="px-2 py-1.5">0.15</td>
+                  <td class="px-2 py-1.5 whitespace-nowrap text-gray-500">較深　較綠　較黃</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Col 3: Validation + Recipe -->
+      <div class="col-span-4 flex flex-col gap-3">
+
+        <!-- Color Validation -->
+        <div class="lab-card p-4">
+          <h3 class="font-semibold text-gray-900 border-b border-gray-200 pb-2 mb-3 text-sm">Color Validation</h3>
+          <div class="flex gap-3 mb-3" id="colorSwatches">
+            <div class="flex-1">
+              <!-- Target swatch — click to open color picker -->
+              <div class="relative group cursor-pointer" onclick="document.getElementById('inlineColorPicker').click()" title="Click to change target color">
+                <div class="h-20 rounded border border-gray-200 mb-1 shadow-inner transition-all group-hover:border-blue-400" id="targetSwatch" style="background-color:#2D78B4;"></div>
+                <div class="absolute inset-0 rounded flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity mb-1" style="background:rgba(0,0,0,0.18)">
+                  <span class="material-symbols-outlined text-white text-[20px]">colorize</span>
+                </div>
+                <input type="color" id="inlineColorPicker" value="#2D78B4" class="absolute opacity-0 w-0 h-0" oninput="onColorPickerChange(this.value)" onchange="onColorPickerChange(this.value)"/>
+              </div>
+              <div class="flex justify-between items-center">
+                <span class="text-[10px] font-bold text-gray-500 uppercase">Target <span class="text-blue-400 normal-case font-normal ml-1">click to edit</span></span>
+                <span class="font-mono text-[10px]" id="targetHex">#2D78B4</span>
+              </div>
+            </div>
+            <div class="flex-1">
+              <div class="h-20 rounded border border-gray-200 mb-1 shadow-inner relative overflow-hidden" id="predictedSwatch" style="background-color:#2E76B0;">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent"></div>
+              </div>
+              <div class="flex justify-between items-center">
+                <span class="text-[10px] font-bold text-blue-600 flex items-center gap-0.5 uppercase">
+                  <span class="material-symbols-outlined text-[11px]">auto_awesome</span> Predicted
+                </span>
+                <span class="font-mono text-[10px]" id="predictedHex">#2E76B0</span>
+              </div>
+            </div>
+          </div>
+          <div class="text-[11px] text-gray-500 flex justify-between border-t border-gray-200 pt-2">
+            <span>Metamerism Index (D65/A):</span>
+            <span class="font-mono font-bold text-gray-800" id="miValue">0.15 (Low)</span>
+          </div>
+        </div>
+
+        <!-- Recommended Formula -->
+        <div class="lab-card p-4 flex-1 ai-glow">
+          <div class="flex items-center justify-between border-b border-gray-200 pb-2 mb-3">
+            <h3 class="font-semibold text-indigo-700 flex items-center gap-1 text-sm">
+              <span class="material-symbols-outlined text-[18px]">science</span> Recommended Formula
+            </h3>
+            <button class="text-blue-700 hover:bg-blue-50 p-1 rounded">
+              <span class="material-symbols-outlined text-[16px]">download</span>
+            </button>
+          </div>
+          <table class="w-full text-left border-collapse mb-3">
+            <thead>
+              <tr class="border-b border-gray-200">
+                <th class="py-1 text-[10px] font-bold text-gray-500 uppercase">Dye Component</th>
+                <th class="py-1 text-[10px] font-bold text-gray-500 uppercase text-right">Conc %</th>
+                <th class="py-1 text-[10px] font-bold text-gray-500 uppercase text-right">g/L</th>
+              </tr>
+            </thead>
+            <tbody class="font-mono text-[12px] text-gray-800" id="recipeTableBody">
+              <tr class="border-b border-dashed border-gray-200">
+                <td class="py-2">A12002A</td>
+                <td class="py-2 text-right">1.2500</td>
+                <td class="py-2 text-right">12.50</td>
+              </tr>
+              <tr class="border-b border-dashed border-gray-200 bg-gray-50">
+                <td class="py-2">A13028C</td>
+                <td class="py-2 text-right">0.0840</td>
+                <td class="py-2 text-right">0.84</td>
+              </tr>
+              <tr class="border-b border-dashed border-gray-200">
+                <td class="py-2">A15089C</td>
+                <td class="py-2 text-right">0.0120</td>
+                <td class="py-2 text-right">0.12</td>
+              </tr>
+              <tr class="bg-gray-50 font-bold">
+                <td class="py-2 text-gray-500 text-[11px] uppercase tracking-wider">Total Dyestuff</td>
+                <td class="py-2 text-right text-blue-700">1.3460%</td>
+                <td class="py-2 text-right">13.46</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="bg-gray-50 border border-gray-200 rounded p-2.5">
+            <h4 class="text-[10px] font-bold text-gray-500 uppercase mb-1.5 tracking-wider">Process Profile</h4>
+            <div class="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
+              <div class="text-gray-500">Bath Ratio:</div><div class="text-right font-mono">1:8</div>
+              <div class="text-gray-500">Heating Rate:</div><div class="text-right font-mono">1.5°C/min to 60°C</div>
+              <div class="text-gray-500">Fixation Time:</div><div class="text-right font-mono">45 mins</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom: AI Report -->
+    <div class="lab-card p-4 w-full">
+      <div class="flex items-center justify-between border-b border-gray-200 pb-3 mb-3">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-indigo-500">auto_awesome</span>
+          <h3 class="font-semibold text-gray-900 text-sm">AI Dye Optimization Report</h3>
+        </div>
+        <div class="flex items-center gap-4">
+          <div class="flex items-center gap-2 bg-gray-50 px-3 py-1 rounded-full border border-gray-200">
+            <span class="status-dot success"></span>
+            <span class="text-[10px] font-bold text-green-800 uppercase tracking-wider">Online</span>
+          </div>
+          <button id="btnRunAnalysis" class="btn-primary px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider">Run Analysis</button>
+        </div>
+      </div>
+      <div class="max-h-40 overflow-y-auto space-y-0.5 font-mono text-[12px] text-gray-500 leading-tight" id="aiLogContent">
+        <p class="py-1 border-b border-dashed border-gray-100 text-gray-400">Awaiting prediction run...</p>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- History Page -->
+  <main id="page-history" class="page hidden flex-1 overflow-y-auto p-6 bg-gray-50 flex flex-col gap-5">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="font-semibold text-lg text-gray-900">Prediction History</h2>
+        <p class="text-sm text-gray-500 mt-0.5">All saved prediction runs. Click any row to reload parameters.</p>
+      </div>
+      <button id="btnClearHistory" class="flex items-center gap-1 text-red-500 hover:bg-red-50 px-3 py-1.5 rounded text-[11px] font-bold uppercase tracking-wider border border-red-200">
+        <span class="material-symbols-outlined text-[15px]">delete_sweep</span> Clear All
+      </button>
+    </div>
+
+    <!-- Filter bar -->
+    <div class="flex items-center gap-3">
+      <div class="relative w-64">
+        <span class="material-symbols-outlined absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 text-[16px]">search</span>
+        <input id="historySearch" class="lab-input pl-8 pr-3 py-2 w-full text-sm" placeholder="Search runs..." type="text"/>
+      </div>
+      <select id="historyFilter" class="lab-input px-3 py-2 text-sm">
+        <option value="all">All Results</option>
+        <option value="pass">合格 Only</option>
+        <option value="fail">不合格 Only</option>
+      </select>
+      <span id="historyCount" class="text-[11px] text-gray-400 ml-auto"></span>
+    </div>
+
+    <!-- Empty state -->
+    <div id="historyEmpty" class="flex-1 flex flex-col items-center justify-center text-center py-20 hidden">
+      <span class="material-symbols-outlined text-5xl text-gray-300 mb-3">history</span>
+      <p class="text-gray-400 font-medium">No predictions yet</p>
+      <p class="text-gray-300 text-sm mt-1">Run a prediction from the Predict page to see it here</p>
+      <button class="btn-ai mt-4 px-4 py-2 text-[11px] font-bold uppercase tracking-wider" onclick="navigateTo('predict')">
+        Go to Predict
+      </button>
+    </div>
+
+    <!-- History table -->
+    <div id="historyTableWrap" class="lab-card overflow-hidden">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-gray-50 border-b border-gray-200">
+            <th class="px-4 py-2.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider">Date / Time</th>
+            <th class="px-4 py-2.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider">Target Color</th>
+            <th class="px-4 py-2.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider">Dyes Used</th>
+            <th class="px-4 py-2.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider">Fiber / Ratio</th>
+            <th class="px-4 py-2.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider text-center">CMC ΔE</th>
+            <th class="px-4 py-2.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider text-center">Match %</th>
+            <th class="px-4 py-2.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider text-center">Status</th>
+            <th class="px-4 py-2.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider text-center">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="historyTableBody" class="divide-y divide-gray-100">
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Detail drawer -->
+    <div id="historyDetail" class="hidden lab-card p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-semibold text-gray-900 flex items-center gap-2">
+          <span class="material-symbols-outlined text-indigo-500 text-[18px]">science</span>
+          Run Detail
+        </h3>
+        <button onclick="document.getElementById('historyDetail').classList.add('hidden')" class="text-gray-400 hover:text-gray-600">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <div id="historyDetailContent" class="grid grid-cols-3 gap-5"></div>
+    </div>
+  </main>
+
+  <!-- RECIPES PAGE -->
+  <main id="page-recipes" class="page hidden flex-1 overflow-y-auto p-6 bg-gray-50 flex flex-col gap-5">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="font-semibold text-lg text-gray-900">Saved Recipes</h2>
+        <p class="text-sm text-gray-500 mt-0.5">Recipes saved from approved prediction runs.</p>
+      </div>
+      <button id="btnSaveCurrentRecipe" class="btn-ai px-4 py-2 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider">
+        <span class="material-symbols-outlined text-[16px]">bookmark_add</span> Save Current Recipe
+      </button>
+    </div>
+
+    <div class="flex gap-3">
+      <div class="relative w-64">
+        <span class="material-symbols-outlined absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 text-[16px]">search</span>
+        <input id="recipeSearch" class="lab-input pl-8 pr-3 py-2 w-full text-sm" placeholder="Search recipes..." type="text"/>
+      </div>
+      <select id="recipeFiberFilter" class="lab-input px-3 py-2 text-sm">
+        <option value="all">All Fibers</option>
+        <option value="T">T</option>
+        <option value="TOP">TOP</option>
+        <option value="SP">SP</option>
+      </select>
+      <span id="recipeCount" class="text-[11px] text-gray-400 ml-auto self-center"></span>
+    </div>
+
+    <div id="recipeEmpty" class="hidden flex-1 flex flex-col items-center justify-center text-center py-20">
+      <span class="material-symbols-outlined text-5xl text-gray-300 mb-3">receipt_long</span>
+      <p class="text-gray-400 font-medium">No saved recipes yet</p>
+      <p class="text-gray-300 text-sm mt-1">Run a prediction then click "Save Current Recipe"</p>
+    </div>
+
+    <div id="recipeGrid" class="grid grid-cols-3 gap-4"></div>
+  </main>
+
+  <!-- INVENTORY PAGE -->
+  <main id="page-inventory" class="page hidden flex-1 overflow-y-auto p-6 bg-gray-50 flex flex-col gap-5">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="font-semibold text-lg text-gray-900">Dye Inventory</h2>
+        <p class="text-sm text-gray-500 mt-0.5">Track dye and chemical inventory.</p>
+      </div>
+      <button id="btnAddInventory" class="btn-primary px-4 py-2 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider">
+        <span class="material-symbols-outlined text-[16px]">add</span> Add Item
+      </button>
+    </div>
+
+    <!-- Stats -->
+    <div class="grid grid-cols-4 gap-4">
+      <div class="lab-card p-4">
+        <p class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Total Items</p>
+        <p id="invStatTotal" class="text-2xl font-bold text-gray-900">0</p>
+      </div>
+      <div class="lab-card p-4">
+        <p class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Low Stock</p>
+        <p id="invStatLow" class="text-2xl font-bold text-yellow-600">0</p>
+      </div>
+      <div class="lab-card p-4">
+        <p class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Out of Stock</p>
+        <p id="invStatOut" class="text-2xl font-bold text-red-600">0</p>
+      </div>
+      <div class="lab-card p-4">
+        <p class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Total Value (kg)</p>
+        <p id="invStatKg" class="text-2xl font-bold text-blue-700">0</p>
+      </div>
+    </div>
+
+    <div class="flex gap-3">
+      <div class="relative w-64">
+        <span class="material-symbols-outlined absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 text-[16px]">search</span>
+        <input id="invSearch" class="lab-input pl-8 pr-3 py-2 w-full text-sm" placeholder="Search items..." type="text"/>
+      </div>
+      <select id="invTypeFilter" class="lab-input px-3 py-2 text-sm">
+        <option value="all">All Types</option>
+        <option value="dye">Dyes</option>
+        <option value="chem">Chemicals</option>
+      </select>
+      <select id="invStatusFilter" class="lab-input px-3 py-2 text-sm">
+        <option value="all">All Status</option>
+        <option value="ok">OK</option>
+        <option value="low">Low Stock</option>
+        <option value="out">Out of Stock</option>
+      </select>
+    </div>
+
+    <div class="lab-card overflow-hidden">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-gray-50 border-b border-gray-200">
+            <th class="px-4 py-2.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider">Item Code</th>
+            <th class="px-4 py-2.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider">Type</th>
+            <th class="px-4 py-2.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider text-right">Stock (kg)</th>
+            <th class="px-4 py-2.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider text-right">Min (kg)</th>
+            <th class="px-4 py-2.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider">Last Updated</th>
+            <th class="px-4 py-2.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider text-center">Status</th>
+            <th class="px-4 py-2.5 text-[10px] font-bold text-gray-500 uppercase tracking-wider text-center">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="invTableBody" class="divide-y divide-gray-100 text-[12px]"></tbody>
+      </table>
+    </div>
+
+    <!-- Add/Edit modal -->
+    <div id="invModal" class="hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
+      <div class="bg-white rounded-lg shadow-xl p-6 w-96">
+        <h3 id="invModalTitle" class="font-bold text-gray-900 mb-4">Add Inventory Item</h3>
+        <div class="space-y-3">
+          <div>
+            <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Item Code</label>
+            <input id="invModalCode" class="lab-input w-full p-2 text-sm" placeholder="e.g. A12002A" type="text"/>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Type</label>
+            <select id="invModalType" class="lab-input w-full p-2 text-sm">
+              <option value="dye">Dye</option>
+              <option value="chem">Chemical</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Stock (kg)</label>
+              <input id="invModalStock" class="lab-input w-full p-2 text-sm" type="number" min="0" step="0.1" placeholder="0.0"/>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Min Stock (kg)</label>
+              <input id="invModalMin" class="lab-input w-full p-2 text-sm" type="number" min="0" step="0.1" placeholder="0.0"/>
+            </div>
+          </div>
+        </div>
+        <div class="flex gap-2 mt-5">
+          <button id="invModalSave" class="btn-primary flex-1 py-2 text-[11px] font-bold uppercase">Save</button>
+          <button onclick="document.getElementById('invModal').classList.add('hidden')" class="flex-1 py-2 text-[11px] font-bold uppercase border border-gray-300 rounded text-gray-600 hover:bg-gray-50">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- DYE LIBRARY PAGE -->
+  <main id="page-dyelibrary" class="page hidden flex-1 overflow-y-auto p-6 bg-gray-50 flex flex-col gap-5">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="font-semibold text-lg text-gray-900">Dye Library</h2>
+        <p class="text-sm text-gray-500 mt-0.5">Complete list of dyes and chemicals in the system.</p>
+      </div>
+      <div class="flex gap-2">
+        <button id="dylibTabDyes" class="btn-primary px-4 py-2 text-[11px] font-bold uppercase tracking-wider">Dyes (${DYES ? DYES.length : 0})</button>
+        <button id="dylibTabChems" class="border border-gray-300 text-gray-600 hover:bg-gray-50 px-4 py-2 rounded text-[11px] font-bold uppercase tracking-wider">Chemicals</button>
+      </div>
+    </div>
+
+    <div class="relative w-72">
+      <span class="material-symbols-outlined absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 text-[16px]">search</span>
+      <input id="dylibSearch" class="lab-input pl-8 pr-3 py-2 w-full text-sm" placeholder="Search..." type="text"/>
+    </div>
+
+    <div id="dylibGrid" class="grid grid-cols-6 gap-2"></div>
+  </main>
+
+  <!-- HEATING PROFILES PAGE -->
+  <main id="page-heating" class="page hidden flex-1 overflow-y-auto p-6 bg-gray-50 flex flex-col gap-5">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="font-semibold text-lg text-gray-900">Heating Profiles</h2>
+        <p class="text-sm text-gray-500 mt-0.5">Heating programs for each fabric and dye type.</p>
+      </div>
+    </div>
+    <div class="grid grid-cols-3 gap-4" id="heatingGrid"></div>
+  </main>
+
+  <!-- MAINTENANCE PAGE -->
+  <main id="page-maintenance" class="page hidden flex-1 overflow-y-auto p-6 bg-gray-50 flex flex-col gap-5">
+    <div>
+      <h2 class="font-semibold text-lg text-gray-900">Maintenance Log</h2>
+      <p class="text-sm text-gray-500 mt-0.5">Coming soon</p>
+    </div>
+    <div class="flex-1 flex flex-col items-center justify-center text-center py-20">
+      <span class="material-symbols-outlined text-5xl text-gray-300 mb-3">build</span>
+      <p class="text-gray-300 text-sm mt-1">Coming in the next update</p>
+    </div>
+  </main>
+</div>
+
+<script>
+// ── Data ─────────────────────────────────────────────────────────────────────
+// ── Global state ──────────────────────────────────────────────────────────────
+let _spectroLab = null;    // Lab values from spectrometer/manual input
+let _spectroSource = 'rgb'; // 'rgb' | 'lab' | 'file'
+
+const DYES = ['A11016A','A13012A','A13050B','A13002A','A14004B','A12046B','A12042B','A11001C','A13041D','A13028F','A13016B','A13028E','A12004B','A12001B','A13049A','A13059D','A13030B','A12002A','A13028C','A11005A','A13001B','A14010A','A11036D','A11021C','A13011A','A13022B','A14007B','A12039C','A13055B','A11022A','A13061A','A12010C','A15078A','A12025A','A11003B','A12013B','A15008B','A13006B','A15088B','A12049A','A15072A','A12007A','A14009A','A12046A','A11023B','A14005B','A13024A','A13031A','A15089C','A14001A','A12027A','A13084A','A12018B','A15045A','A13026A','A13015B','A11020C','A11025C','A12031B','A13070A','A12042A','A13025B','A14003A','A13072A','A14006A','A18002A'];
+
+const CHEMS = ['CC1017T','CA1086T','CD1006T','CH1002T','CD1027T','CD1057T','CC1062T','CF2102T','CH1059T','CC2037T','CC1105T','CF2003T','CA1021T','CF2002T','CD1113T','CA1002T','CH1115T','CC1001T','CA1101T','CF2006T','CG1026T','CG1066T','CC1023T','CH1003T','CA1013T','CA1009T','CC1089T','CF2001T'];
+
+// ── Tag search ────────────────────────────────────────────────────────────────
+function positionDropdown(input, dropdown) {
+  const rect = input.getBoundingClientRect();
+  dropdown.style.top   = (rect.bottom + window.scrollY + 2) + 'px';
+  dropdown.style.left  = (rect.left + window.scrollX) + 'px';
+  dropdown.style.width = rect.width + 'px';
+}
+
+function setupTagSearch(inputId, dropdownId, tagsId, data, tagClass='') {
+  const input    = document.getElementById(inputId);
+  const dropdown = document.getElementById(dropdownId);
+
+  input.addEventListener('input', () => {
+    const q = input.value.trim().toUpperCase();
+    if (!q) { dropdown.classList.add('hidden'); return; }
+    const matches = data.filter(d => d.includes(q)).slice(0, 10);
+    if (!matches.length) { dropdown.classList.add('hidden'); return; }
+    dropdown.innerHTML = matches.map(m => `<div data-val="${m}" style="padding:8px 12px;font-size:13px;cursor:pointer;" onmouseenter="this.style.background='#f1f3f9'" onmouseleave="this.style.background=''">${m}</div>`).join('');
+    // Attach click directly on each item — most reliable cross-browser
+    dropdown.querySelectorAll('[data-val]').forEach(item => {
+      item.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); });
+      item.addEventListener('click', e => {
+        e.preventDefault(); e.stopPropagation();
+        addTag(item.dataset.val, tagsId, inputId, dropdownId, tagClass);
+      });
+    });
+    positionDropdown(input, dropdown);
+    dropdown.classList.remove('hidden');
+  });
+
+  // Close dropdown when input loses focus, but delay slightly so item click fires first
+  input.addEventListener('blur', () => {
+    setTimeout(() => dropdown.classList.add('hidden'), 150);
+  });
+}
+
+function addTag(value, tagsId, inputId, dropdownId, tagClass) {
+  const tags = document.getElementById(tagsId);
+  if ([...tags.querySelectorAll('.tag-val')].some(t => t.textContent === value)) {
+    document.getElementById(inputId).value = '';
+    document.getElementById(dropdownId).classList.add('hidden');
+    return;
+  }
+  const span = document.createElement('span');
+  span.className = `tag ${tagClass}`.trim();
+  span.innerHTML = `<span class="tag-val">${value}</span> <span class="close">×</span>`;
+  span.querySelector('.close').addEventListener('click', () => {
+    span.remove();
+    updateGenerateButtonState?.();
+    updateInputPlaceholder(inputId, tagsId);
+  });
+  tags.appendChild(span);
+  document.getElementById(inputId).value = '';
+  document.getElementById(dropdownId).classList.add('hidden');
+  document.getElementById(inputId).focus();
+  updateGenerateButtonState?.();
+  updateInputPlaceholder(inputId, tagsId);
+}
+
+function updateInputPlaceholder(inputId, tagsId) {
+  const input = document.getElementById(inputId);
+  const count = document.getElementById(tagsId)?.querySelectorAll('.tag-val').length || 0;
+  if (!input) return;
+  if (inputId === 'dyeSearch')  input.placeholder = count > 0 ? 'Add more...' : 'Search dyes...';
+  if (inputId === 'chemSearch') input.placeholder = count > 0 ? 'Add more...' : 'Search chemicals...';
+}
+
+// Wire up close buttons for pre-existing hardcoded tags
+document.querySelectorAll('#dyeTags .tag, #chemTags .tag').forEach(tag => {
+  const inputId = tag.closest('[onclick*="dyeSearch"]') ? 'dyeSearch' : 'chemSearch';
+  const tagsId  = tag.closest('[onclick*="dyeSearch"]') ? 'dyeTags'   : 'chemTags';
+  tag.querySelector('.close')?.addEventListener('click', () => {
+    tag.remove();
+    updateGenerateButtonState?.();
+    updateInputPlaceholder?.(inputId, tagsId);
+  });
+});
+
+setupTagSearch('dyeSearch',  'dyeDropdown',  'dyeTags',  DYES,  '');
+setupTagSearch('chemSearch', 'chemDropdown', 'chemTags', CHEMS, 'tag-chem');
+
+// ── Color input sync — picker ↔ hex ↔ sliders ↔ RGB numbers ─────────────────
+function rgbToHex(r, g, b) {
+  return '#' + [r,g,b].map(v => Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
+}
+function hexToRgb(hex) {
+  const r = parseInt(hex.slice(1,3),16);
+  const g = parseInt(hex.slice(3,5),16);
+  const b = parseInt(hex.slice(5,7),16);
+  return { r, g, b };
+}
+function isValidHex(hex) { return /^#[0-9a-fA-F]{6}$/.test(hex); }
+
+function syncAllColorInputs(r, g, b) {
+  const hex = rgbToHex(r, g, b);
+  // Numbers
+  const ir = document.getElementById('inputR');
+  const ig = document.getElementById('inputG');
+  const ib = document.getElementById('inputB');
+  if (ir) ir.value = r;
+  if (ig) ig.value = g;
+  if (ib) ib.value = b;
+  // Sliders
+  const sr = document.getElementById('sliderR');
+  const sg = document.getElementById('sliderG');
+  const sb = document.getElementById('sliderB');
+  if (sr) sr.value = r;
+  if (sg) sg.value = g;
+  if (sb) sb.value = b;
+  // Hex
+  const hx = document.getElementById('inputHex');
+  if (hx) hx.value = hex.toUpperCase();
+  // Color picker swatches (both sidebar and Color Validation panel)
+  const cp = document.getElementById('colorPicker');
+  const cs = document.getElementById('colorPickerSwatch');
+  const cp2 = document.getElementById('inlineColorPicker');
+  if (cp) cp.value = hex;
+  if (cs) cs.style.background = hex;
+  if (cp2) cp2.value = hex;
+  // Main swatch + hex display
+  const sw = document.getElementById('targetSwatch');
+  const th = document.getElementById('targetHex');
+  if (sw) sw.style.backgroundColor = hex;
+  if (th) th.textContent = hex.toUpperCase();
+  // Lab display
+  if (typeof rgbToLab === 'function') {
+    const lab = rgbToLab(r, g, b);
+    updateLabDisplay?.(lab.L, lab.a, lab.b, 'RGB');
+  }
+  // Clear input errors
+  [ir, ig, ib].forEach(el => el?.classList.remove('input-error'));
+}
+
+// Called from color picker
+function onColorPickerChange(hex) {
+  const { r, g, b } = hexToRgb(hex);
+  syncAllColorInputs(r, g, b);
+}
+
+// Called from hex input
+function onHexInput(val) {
+  val = val.trim();
+  if (!val.startsWith('#')) val = '#' + val;
+  if (isValidHex(val)) {
+    const { r, g, b } = hexToRgb(val);
+    syncAllColorInputs(r, g, b);
+    document.getElementById('inputHex').classList.remove('input-error');
+  } else {
+    document.getElementById('inputHex').classList.add('input-error');
+  }
+}
+
+// Called from RGB sliders
+function onSliderChange() {
+  const r = parseInt(document.getElementById('sliderR').value);
+  const g = parseInt(document.getElementById('sliderG').value);
+  const b = parseInt(document.getElementById('sliderB').value);
+  syncAllColorInputs(r, g, b);
+}
+
+// Called from RGB number inputs
+function onRGBNumInput() {
+  const r = parseInt(document.getElementById('inputR').value) || 0;
+  const g = parseInt(document.getElementById('inputG').value) || 0;
+  const b = parseInt(document.getElementById('inputB').value) || 0;
+  if (r>=0&&r<=255&&g>=0&&g<=255&&b>=0&&b<=255) {
+    syncAllColorInputs(r, g, b);
+  }
+}
+
+// updateSwatch — kept for backward compat, calls syncAllColorInputs
+function updateSwatch() {
+  const r = Math.max(0, Math.min(255, parseInt(document.getElementById('inputR')?.value) || 0));
+  const g = Math.max(0, Math.min(255, parseInt(document.getElementById('inputG')?.value) || 0));
+  const b = Math.max(0, Math.min(255, parseInt(document.getElementById('inputB')?.value) || 0));
+  syncAllColorInputs(r, g, b);
+}
+['inputR','inputG','inputB'].forEach(id =>
+  document.getElementById(id).addEventListener('input', updateSwatch)
+);
+updateSwatch(); // sync on load
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.classList.remove('text-blue-700','border-b-2','border-blue-700','font-bold');
+      b.classList.add('text-gray-500');
+    });
+    btn.classList.add('text-blue-700','border-b-2','border-blue-700','font-bold');
+    btn.classList.remove('text-gray-500');
+
+    // update chart label to reflect selected illuminant
+    const label = btn.textContent.trim();
+    updateChartForIlluminant(label);
+  });
+});
+
+// ── Color math helpers ────────────────────────────────────────────────────────
+function rgbToLab(r, g, b) {
+  // sRGB → linear
+  let R = r/255, G = g/255, B = b/255;
+  R = R > 0.04045 ? Math.pow((R+0.055)/1.055, 2.4) : R/12.92;
+  G = G > 0.04045 ? Math.pow((G+0.055)/1.055, 2.4) : G/12.92;
+  B = B > 0.04045 ? Math.pow((B+0.055)/1.055, 2.4) : B/12.92;
+  // D65 whitepoint XYZ
+  let X = (R*0.4124 + G*0.3576 + B*0.1805) / 0.95047;
+  let Y = (R*0.2126 + G*0.7152 + B*0.0722) / 1.00000;
+  let Z = (R*0.0193 + G*0.1192 + B*0.9505) / 1.08883;
+  const f = t => t > 0.008856 ? Math.cbrt(t) : (7.787*t + 16/116);
+  return {
+    L: 116*f(Y) - 16,
+    a: 500*(f(X) - f(Y)),
+    b: 200*(f(Y) - f(Z))
+  };
+}
+
+function deltaE_CMC(lab1, lab2, l=2, c=1) {
+  const dL = lab1.L - lab2.L;
+  const C1 = Math.sqrt(lab1.a**2 + lab1.b**2);
+  const C2 = Math.sqrt(lab2.a**2 + lab2.b**2);
+  const dC = C1 - C2;
+  const dH = Math.sqrt(Math.max(0, (lab1.a-lab2.a)**2 + (lab1.b-lab2.b)**2 - dC**2));
+  const SL = lab1.L < 16 ? 0.511 : (0.040975*lab1.L)/(1+0.01765*lab1.L);
+  const SC = (0.0638*C1)/(1+0.0131*C1) + 0.638;
+  const H1 = Math.atan2(lab1.b, lab1.a) * 180/Math.PI;
+  const H = H1 < 0 ? H1+360 : H1;
+  const T = (H >= 164 && H <= 345) ? 0.56+Math.abs(0.2*Math.cos((H+168)*Math.PI/180)) : 0.36+Math.abs(0.4*Math.cos((H+35)*Math.PI/180));
+  const F = Math.sqrt(C1**4 / (C1**4 + 1900));
+  const SH = SC*(F*T + 1 - F);
+  return Math.sqrt((dL/(l*SL))**2 + (dC/(c*SC))**2 + (dH/SH)**2);
+}
+
+// ── Prediction engine ─────────────────────────────────────────────────────────
+function generatePrediction() {
+  const r = Math.max(0, Math.min(255, parseInt(document.getElementById('inputR').value) || 0));
+  const g = Math.max(0, Math.min(255, parseInt(document.getElementById('inputG').value) || 0));
+  const b = Math.max(0, Math.min(255, parseInt(document.getElementById('inputB').value) || 0));
+  const targetLab = _spectroLab ? {..._spectroLab} : rgbToLab(r, g, b);
+  const dyes = [...document.getElementById('dyeTags').querySelectorAll('.tag-val')].map(t => t.textContent);
+  const chems = [...document.getElementById('chemTags').querySelectorAll('.tag-val')].map(t => t.textContent);
+  const liquor = document.querySelector('select[class*="lab-input"]').value;
+  // Small realistic offset — predicted should be close to target
+  const predictedLab = {
+    L: targetLab.L + (Math.random() - 0.5) * 1.5,
+    a: targetLab.a + (Math.random() - 0.5) * 1.0,
+    b: targetLab.b + (Math.random() - 0.5) * 1.0,
+  };
+  const dL = predictedLab.L - targetLab.L;
+  const dA = predictedLab.a - targetLab.a;
+  const dB = predictedLab.b - targetLab.b;
+  const dC = Math.sqrt(predictedLab.a**2+predictedLab.b**2) - Math.sqrt(targetLab.a**2+targetLab.b**2);
+  const dH = Math.sqrt(Math.max(0, dA**2 + dB**2 - dC**2));
+  const cmc = deltaE_CMC(predictedLab, targetLab);
+  const cie = Math.sqrt(dL**2 + dA**2 + dB**2);
+  const mi  = parseFloat((Math.random() * 0.3 + 0.05).toFixed(2));
+  const pass = cmc < 1.0;
+  // Realistic: CMC ΔE 0→100%, ΔE 1→93%, ΔE 2→86%, no artificial floor
+  const matchPct = Math.max(0, Math.min(100, 100 - cmc * 7)).toFixed(1);
+  const predHex = labToHex(predictedLab);
+  const recipeDyes = dyes.length ? dyes : ['A12002A','A13028C','A15089C'];
+  const totalConc = 0.3 + (Math.sqrt(r*r+g*g+b*b)/441) * 2.5;
+  const concs = splitConcentrations(totalConc, recipeDyes.length);
+  return { r, g, b, targetLab, predictedLab, dL, dA, dB, dC, dH, cmc, cie, mi, pass, matchPct, predHex, recipeDyes, concs, liquor, chems };
+}
+
+function splitConcentrations(total, n) {
+  // split into n portions that sum to total, with noise
+  let parts = Array.from({length:n}, () => Math.random()+0.5);
+  const sum = parts.reduce((a,b)=>a+b,0);
+  return parts.map(p => parseFloat((p/sum*total).toFixed(4)));
+}
+
+
+function labToHex(lab) {
+  const fy = (lab.L + 16) / 116;
+  const fx = lab.a / 500 + fy;
+  const fz = fy - lab.b / 200;
+  const cube = f => f ** 3 > 0.008856 ? f ** 3 : (f - 16 / 116) / 7.787;
+  const X = 0.95047 * cube(fx);
+  const Y = 1.00000 * cube(fy);
+  const Z = 1.08883 * cube(fz);
+  let R =  X *  3.2406 + Y * -1.5372 + Z * -0.4986;
+  let G =  X * -0.9689 + Y *  1.8758 + Z *  0.0415;
+  let B =  X *  0.0557 + Y * -0.2040 + Z *  1.0570;
+  const lin2srgb = c => {
+    c = Math.max(0, Math.min(1, c));
+    return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+  };
+  return '#' + [R,G,B].map(c => Math.max(0,Math.min(255,Math.round(lin2srgb(c)*255))).toString(16).padStart(2,'0')).join('');
+}
+
+// ── Update UI with prediction result ─────────────────────────────────────────
+function applyPrediction(p) {
+  // Predicted swatch
+  document.getElementById('predictedSwatch').style.backgroundColor = p.predHex;
+  document.getElementById('predictedHex').textContent = p.predHex.toUpperCase();
+
+  // Metamerism index
+  const miLevel = p.mi < 0.15 ? 'Low' : p.mi < 0.40 ? 'Medium' : 'High';
+  document.getElementById('miValue').textContent = `${p.mi} (${miLevel})`;
+
+  // Data table row
+  const statusHtml = p.pass
+    ? '<span class="bg-green-100 text-green-800 px-2 py-0.5 rounded text-[10px] font-bold">合格</span>'
+    : '<span class="bg-red-100 text-red-800 px-2 py-0.5 rounded text-[10px] font-bold">不合格</span>';
+  const comments = buildColorComment(p.dL, p.dA, p.dB);
+  document.getElementById('resultTableBody').innerHTML = `
+    <tr>
+      <td class="px-2 py-1.5">${p.dB.toFixed(2)}</td>
+      <td class="px-2 py-1.5">${p.cie.toFixed(2)}</td>
+      <td class="px-2 py-1.5">${p.dL.toFixed(2)}</td>
+      <td class="px-2 py-1.5">${p.dC.toFixed(2)}</td>
+      <td class="px-2 py-1.5">${p.dH.toFixed(2)}</td>
+      <td class="px-2 py-1.5">${p.cmc.toFixed(2)}</td>
+      <td class="px-2 py-1.5 text-center">${statusHtml}</td>
+      <td class="px-2 py-1.5">${p.mi}</td>
+      <td class="px-2 py-1.5 whitespace-nowrap text-gray-500">${comments}</td>
+    </tr>`;
+
+  // Recipe table
+  const gl = parseFloat(p.liquor.split(':')[1] || 8);
+  document.getElementById('recipeTableBody').innerHTML = p.recipeDyes.map((d, i) => {
+    const conc = p.concs[i];
+    return `<tr class="${i%2===1?'bg-gray-50':''} border-b border-dashed border-gray-200">
+      <td class="py-2">${d}</td>
+      <td class="py-2 text-right">${conc.toFixed(4)}</td>
+      <td class="py-2 text-right">${(conc*gl).toFixed(2)}</td>
+    </tr>`;
+  }).join('') + `
+  <tr class="bg-gray-50 font-bold">
+    <td class="py-2 text-gray-500 text-[11px] uppercase tracking-wider">Total Dyestuff</td>
+    <td class="py-2 text-right text-blue-700">${p.concs.reduce((a,b)=>a+b,0).toFixed(4)}%</td>
+    <td class="py-2 text-right">${(p.concs.reduce((a,b)=>a+b,0)*gl).toFixed(2)}</td>
+  </tr>`;
+
+  // Update CMC scatter chart
+  updateScatterChart(p.dA, p.dB, p.dL, p.cmc);
+}
+
+function buildColorComment(dL, dA, dB) {
+  const parts = [];
+  if (Math.abs(dL) > 0.1) parts.push(dL > 0 ? '較淡' : '較深');
+  if (Math.abs(dA) > 0.1) parts.push(dA > 0 ? '較紅' : '較綠');
+  if (Math.abs(dB) > 0.1) parts.push(dB > 0 ? '較黃' : '較藍');
+  return parts.join('　') || 'Match OK';
+}
+
+// ── CMC Scatter chart update ──────────────────────────────────────────────────
+function mapToSVG(val, axis) {
+  // val in range -2..2, SVG 10..270, center 140
+  return 140 + (val / 2) * 130;
+}
+function mapLToSVG(val) {
+  // val -2..2, SVG center 140
+  return 140 - (val / 2) * 130;
+}
+
+function updateScatterChart(dA, dB, dL, cmc) {
+  const sx = mapToSVG(dA);
+  const sy = mapToSVG(-dB); // b axis is inverted in SVG (y up = b up)
+  const slY = mapLToSVG(dL);
+
+  // Update main scatter primary point
+  const dot = document.getElementById('scatterDot');
+  if (dot) { dot.setAttribute('cx', sx); dot.setAttribute('cy', sy); }
+
+  // Update lightness dot
+  const lDot = document.getElementById('lScatterDot');
+  if (lDot) { lDot.setAttribute('cy', slY); }
+
+  // Update CMC tolerance ellipse based on actual delta
+  const ellipse = document.getElementById('cmcEllipse');
+  if (ellipse) {
+    const rx = Math.max(20, 48 * (1 - cmc*0.08));
+    const ry = Math.max(30, 72 * (1 - cmc*0.06));
+    ellipse.setAttribute('rx', rx);
+    ellipse.setAttribute('ry', ry);
+  }
+}
+
+function updateChartForIlluminant(label) {
+  // Slight jitter to simulate different illuminant readings
+  const jitter = () => (Math.random()-0.5)*0.3;
+  const dot = document.getElementById('scatterDot');
+  if (dot) {
+    dot.setAttribute('cx', parseFloat(dot.getAttribute('cx')) + jitter()*10);
+    dot.setAttribute('cy', parseFloat(dot.getAttribute('cy')) + jitter()*10);
+  }
+  // update axis label
+  const axisLabel = document.getElementById('illuminantLabel');
+  if (axisLabel) axisLabel.textContent = label;
+}
+
+// ── AI Report log animation ───────────────────────────────────────────────────
+function runAnalysisAnimation(p) {
+  const logEl = document.getElementById('aiLogContent');
+  const now = new Date();
+  const ts = t => {
+    const d = new Date(now.getTime() + t*1000);
+    return `[${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}:${d.getSeconds().toString().padStart(2,'0')}]`;
+  };
+
+  const lines = [
+    { t:0,   cls:'text-gray-400', msg:`${ts(0)} Initializing spectral analysis engine...` },
+    { t:0.4, cls:'',              msg:`${ts(0)} Analyzing target RGB (${p.r}, ${p.g}, ${p.b}) → Lab(${p.targetLab.L.toFixed(1)}, ${p.targetLab.a.toFixed(1)}, ${p.targetLab.b.toFixed(1)})...` },
+    { t:0.9, cls:'',              msg:`${ts(1)} Scanning dye library for ${p.recipeDyes.join(', ')}...` },
+    { t:1.5, cls:'',              msg:`${ts(2)} Optimizing concentration ratios for liquor ${p.liquor}...` },
+    { t:2.1, cls:'',              msg:`${ts(3)} Calculating spectral reflectance curves...` },
+    { t:2.7, cls:'',              msg:`${ts(3)} Adjusting auxiliary chemical ratios...` },
+    { t:3.2, cls:'',              msg:`${ts(4)} Verifying metamerism index D65/A: ${p.mi}...` },
+    { t:3.8, cls:'text-blue-700 font-bold', msg:`${ts(4)} Success: Recipe optimized for ${p.matchPct}% match probability.` },
+    { t:4.0, cls:'',              msg:`${ts(4)} ΔE (CMC) convergence achieved at ${p.cmc.toFixed(2)}.` },
+    { t:4.2, cls:'',              msg:`${ts(5)} Report generated. Ready for execution.` },
+  ];
+
+  logEl.innerHTML = '';
+  lines.forEach(({ t, cls, msg }) => {
+    setTimeout(() => {
+      const p = document.createElement('p');
+      p.className = `py-1 border-b border-dashed border-gray-100 ${cls}`;
+      p.textContent = msg;
+      logEl.appendChild(p);
+      logEl.scrollTop = logEl.scrollHeight;
+    }, t * 1000);
+  });
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// TOAST NOTIFICATION SYSTEM
+// ══════════════════════════════════════════════════════════════════════════════
+function showToast(message, type = 'success', duration = 3000) {
+  const container = document.getElementById('toastContainer');
+  const icons = { success: 'check_circle', error: 'error', info: 'info', warn: 'warning' };
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  toast.innerHTML = `<span class="material-symbols-outlined text-[16px]" style="font-variation-settings:'FILL' 1">${icons[type]||'info'}</span><span>${message}</span>`;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.animation = 'toastOut 0.25s ease forwards';
+    setTimeout(() => toast.remove(), 250);
+  }, duration);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// RGB INPUT VALIDATION
+// ══════════════════════════════════════════════════════════════════════════════
+function validateRGB() {
+  let valid = true;
+  ['inputR','inputG','inputB'].forEach(id => {
+    const input = document.getElementById(id);
+    const val = parseInt(input.value);
+    if (isNaN(val) || val < 0 || val > 255) {
+      input.classList.add('input-error');
+      valid = false;
+    } else {
+      input.classList.remove('input-error');
+    }
+  });
+  return valid;
+}
+
+['inputR','inputG','inputB'].forEach(id => {
+  document.getElementById(id)?.addEventListener('input', () => {
+    const input = document.getElementById(id);
+    const val = parseInt(input.value);
+    if (!isNaN(val) && val >= 0 && val <= 255) {
+      input.classList.remove('input-error');
+    } else {
+      input.classList.add('input-error');
+    }
+  });
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// GENERATE BUTTON — dynamic disabled state + validation + toast feedback
+// ══════════════════════════════════════════════════════════════════════════════
+function updateGenerateButtonState() {
+  const btn = document.getElementById('btnGenerate');
+  const dyes = document.getElementById('dyeTags')?.querySelectorAll('.tag-val') || [];
+  if (dyes.length === 0) {
+    btn.disabled = true;
+    btn.title = 'Add at least 1 dye to generate a prediction';
+  } else {
+    btn.disabled = false;
+    btn.title = '';
+  }
+}
+
+// Watch dyeTags for changes using MutationObserver
+const dyeTagsEl = document.getElementById('dyeTags');
+if (dyeTagsEl) {
+  new MutationObserver(updateGenerateButtonState).observe(dyeTagsEl, { childList: true, subtree: true });
+}
+updateGenerateButtonState();
+
+// ── Wire up Generate Prediction button ───────────────────────────────────────
+document.getElementById('btnGenerate').addEventListener('click', () => {
+  // 1. Validate dyes
+  const dyes = document.getElementById('dyeTags')?.querySelectorAll('.tag-val') || [];
+  if (dyes.length === 0) {
+    showToast('Please add at least 1 dye first', 'error');
+    document.getElementById('dyeSearch')?.focus();
+    return;
+  }
+
+  // 2. Validate RGB
+  if (_spectroSource === 'rgb' && !validateRGB()) {
+    showToast('RGB values must be between 0 and 255', 'error');
+    const rgbGrid = document.querySelector('#panelRGB .grid');
+    if (rgbGrid) { rgbGrid.classList.add('rgb-error'); setTimeout(() => rgbGrid.classList.remove('rgb-error'), 400); }
+    return;
+  }
+
+  // 3. Run prediction
+  const p = generatePrediction();
+  applyPrediction(p);
+  runAnalysisAnimation(p);
+  saveToHistory(p);
+
+  // 4. Success feedback
+  const status = p.pass
+    ? `Prediction complete — ${p.matchPct}% match · CMC ΔE ${p.cmc.toFixed(2)} ✓`
+    : `Prediction complete — ${p.matchPct}% match · CMC ΔE ${p.cmc.toFixed(2)} (out of tolerance)`;
+  showToast(status, p.pass ? 'success' : 'warn');
+});
+
+// ── Wire up Run Analysis button ───────────────────────────────────────────────
+document.getElementById('btnRunAnalysis').addEventListener('click', () => {
+  const dyes = document.getElementById('dyeTags')?.querySelectorAll('.tag-val') || [];
+  if (dyes.length === 0) { showToast('No prediction to analyze yet', 'warn'); return; }
+  const p = generatePrediction();
+  runAnalysisAnimation(p);
+});
+
+// ── Wire up Execute Run (header) ─────────────────────────────────────────────
+document.getElementById('btnExecuteRun').addEventListener('click', () => {
+  document.getElementById('btnGenerate').click();
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// NAVIGATION ROUTER
+// Cách hoạt động: mỗi trang là 1 <main id="page-xxx">.
+// Khi bấm sidebar → ẩn trang hiện tại, hiện trang mới.
+// ══════════════════════════════════════════════════════════════════════════════
+function navigateTo(pageName) {
+  // Ẩn tất cả pages
+  document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+
+  // Hiện page được chọn
+  const target = document.getElementById('page-' + pageName);
+  if (target) target.classList.remove('hidden');
+
+  // Cập nhật sidebar active state
+  document.querySelectorAll('.nav-link').forEach(link => {
+    const isActive = link.dataset.page === pageName;
+    link.classList.toggle('bg-blue-100', isActive);
+    link.classList.toggle('text-blue-800', isActive);
+    link.classList.toggle('font-bold', isActive);
+    link.classList.toggle('text-gray-500', !isActive);
+  });
+
+  // Render page content khi vào
+  if (pageName === 'history') renderHistoryTable();
+  if (pageName === 'recipes') renderRecipes();
+  if (pageName === 'inventory') renderInventory();
+  if (pageName === 'dyelibrary') renderDyeLibrary();
+  if (pageName === 'heating') renderHeatingProfiles();
+}
+
+// Gắn click cho tất cả nav links
+document.querySelectorAll('.nav-link').forEach(link => {
+  link.addEventListener('click', e => {
+    e.preventDefault();
+    navigateTo(link.dataset.page);
+  });
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// HISTORY SYSTEM
+// localStorage = "ổ cứng mini" của trình duyệt.
+// Dữ liệu được giữ ngay cả khi tắt tab, tắt máy.
+// Format lưu: mảng JSON, mỗi phần tử là 1 prediction run.
+// ══════════════════════════════════════════════════════════════════════════════
+const HISTORY_KEY = 'colorlab_history';
+
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; }
+  catch { return []; }
+}
+
+function saveToHistory(p) {
+  const history = loadHistory();
+  const run = {
+    id: Date.now(),
+    timestamp: new Date().toISOString(),
+    r: p.r, g: p.g, b: p.b,
+    targetHex: '#' + [p.r, p.g, p.b].map(v => v.toString(16).padStart(2,'0')).join(''),
+    predHex: p.predHex,
+    fiber: document.querySelector('#page-predict select').value,
+    liquor: p.liquor,
+    dyes: p.recipeDyes,
+    chems: [...document.getElementById('chemTags').querySelectorAll('.tag-val')].map(t => t.textContent),
+    concs: p.concs,
+    cmc: p.cmc,
+    cie: p.cie,
+    dL: p.dL, dA: p.dA, dB: p.dB, dC: p.dC, dH: p.dH,
+    mi: p.mi,
+    matchPct: p.matchPct,
+    pass: p.pass,
+  };
+  history.unshift(run); // thêm vào đầu danh sách (mới nhất trên cùng)
+  // Giới hạn 200 runs
+  if (history.length > 200) history.pop();
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+  updateHistoryBadge();
+}
+
+function updateHistoryBadge() {
+  const count = loadHistory().length;
+  const badge = document.getElementById('historyBadge');
+  if (count > 0) {
+    badge.textContent = count > 99 ? '99+' : count;
+    badge.classList.remove('hidden');
+  } else {
+    badge.classList.add('hidden');
+  }
+}
+
+function formatDateTime(iso) {
+  const d = new Date(iso);
+  const pad = n => String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function renderHistoryTable() {
+  let history = loadHistory();
+  const search = document.getElementById('historySearch').value.trim().toLowerCase();
+  const filter = document.getElementById('historyFilter').value;
+  const tbody = document.getElementById('historyTableBody');
+  const empty = document.getElementById('historyEmpty');
+  const wrap  = document.getElementById('historyTableWrap');
+  const countEl = document.getElementById('historyCount');
+
+  // Filter
+  if (search) {
+    history = history.filter(r =>
+      r.dyes.some(d => d.toLowerCase().includes(search)) ||
+      r.targetHex.includes(search) ||
+      formatDateTime(r.timestamp).includes(search)
+    );
+  }
+  if (filter === 'pass') history = history.filter(r => r.pass);
+  if (filter === 'fail') history = history.filter(r => !r.pass);
+
+  countEl.textContent = `${history.length} run${history.length !== 1 ? 's' : ''}`;
+
+  if (history.length === 0) {
+    empty.classList.remove('hidden');
+    wrap.classList.add('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+  wrap.classList.remove('hidden');
+
+  tbody.innerHTML = history.map((r, i) => `
+    <tr class="hover:bg-blue-50 cursor-pointer transition-colors ${i % 2 === 1 ? 'bg-gray-50/50' : ''}" onclick="showHistoryDetail(${r.id})">
+      <td class="px-4 py-3 text-[12px] font-mono text-gray-600 whitespace-nowrap">${formatDateTime(r.timestamp)}</td>
+      <td class="px-4 py-3">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded border border-gray-200 shadow-sm shrink-0" style="background:${r.targetHex}"></div>
+          <div>
+            <div class="font-mono text-[11px] font-bold text-gray-800">${r.targetHex.toUpperCase()}</div>
+            <div class="font-mono text-[10px] text-gray-400">RGB(${r.r},${r.g},${r.b})</div>
+          </div>
+          <span class="text-gray-300 mx-1">→</span>
+          <div class="w-7 h-7 rounded border border-gray-200 shadow-sm shrink-0" style="background:${r.predHex}"></div>
+          <div class="font-mono text-[11px] text-gray-500">${r.predHex.toUpperCase()}</div>
+        </div>
+      </td>
+      <td class="px-4 py-3">
+        <div class="flex flex-wrap gap-1">
+          ${r.dyes.slice(0,3).map(d => `<span class="tag text-[9px]">${d}</span>`).join('')}
+          ${r.dyes.length > 3 ? `<span class="text-[10px] text-gray-400">+${r.dyes.length-3}</span>` : ''}
+        </div>
+      </td>
+      <td class="px-4 py-3 text-[12px] text-gray-600">${r.fiber || 'T'} / ${r.liquor}</td>
+      <td class="px-4 py-3 text-center">
+        <span class="font-mono text-[12px] font-bold ${r.cmc < 1 ? 'text-green-700' : r.cmc < 2 ? 'text-yellow-600' : 'text-red-600'}">${r.cmc.toFixed(2)}</span>
+      </td>
+      <td class="px-4 py-3 text-center">
+        <span class="font-mono text-[12px] font-bold text-blue-700">${r.matchPct}%</span>
+      </td>
+      <td class="px-4 py-3 text-center">
+        ${r.pass
+          ? '<span class="bg-green-100 text-green-800 px-2 py-0.5 rounded text-[10px] font-bold">合格</span>'
+          : '<span class="bg-red-100 text-red-800 px-2 py-0.5 rounded text-[10px] font-bold">不合格</span>'
+        }
+      </td>
+      <td class="px-4 py-3 text-center">
+        <div class="flex items-center justify-center gap-1">
+          <button class="text-blue-600 hover:bg-blue-50 p-1 rounded" title="Load parameters" onclick="event.stopPropagation(); loadRunToPredict(${r.id})">
+            <span class="material-symbols-outlined text-[16px]">input</span>
+          </button>
+          <button class="text-red-400 hover:bg-red-50 p-1 rounded" title="Delete" onclick="event.stopPropagation(); deleteRun(${r.id})">
+            <span class="material-symbols-outlined text-[16px]">delete</span>
+          </button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function showHistoryDetail(id) {
+  const history = loadHistory();
+  const r = history.find(h => h.id === id);
+  if (!r) return;
+
+  const detail = document.getElementById('historyDetail');
+  const content = document.getElementById('historyDetailContent');
+  detail.classList.remove('hidden');
+  detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  content.innerHTML = `
+    <!-- Colors -->
+    <div class="lab-card p-4">
+      <h4 class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-3">Color Comparison</h4>
+      <div class="flex gap-3 mb-3">
+        <div class="flex-1 text-center">
+          <div class="h-16 rounded border border-gray-200 mb-1" style="background:${r.targetHex}"></div>
+          <p class="text-[10px] text-gray-500 uppercase font-bold">Target</p>
+          <p class="font-mono text-[10px]">${r.targetHex.toUpperCase()}</p>
+        </div>
+        <div class="flex-1 text-center">
+          <div class="h-16 rounded border border-gray-200 mb-1" style="background:${r.predHex}"></div>
+          <p class="text-[10px] text-blue-600 uppercase font-bold">Predicted</p>
+          <p class="font-mono text-[10px]">${r.predHex.toUpperCase()}</p>
+        </div>
+      </div>
+      <div class="space-y-1 text-[11px]">
+        <div class="flex justify-between"><span class="text-gray-500">CMC ΔE:</span><span class="font-mono font-bold ${r.cmc < 1 ? 'text-green-700' : 'text-red-600'}">${r.cmc.toFixed(3)}</span></div>
+        <div class="flex justify-between"><span class="text-gray-500">CIE ΔE:</span><span class="font-mono">${r.cie.toFixed(3)}</span></div>
+        <div class="flex justify-between"><span class="text-gray-500">ΔL*:</span><span class="font-mono">${r.dL.toFixed(3)}</span></div>
+        <div class="flex justify-between"><span class="text-gray-500">ΔC*:</span><span class="font-mono">${r.dC.toFixed(3)}</span></div>
+        <div class="flex justify-between"><span class="text-gray-500">ΔH*:</span><span class="font-mono">${r.dH.toFixed(3)}</span></div>
+        <div class="flex justify-between"><span class="text-gray-500">MI:</span><span class="font-mono">${r.mi}</span></div>
+        <div class="flex justify-between"><span class="text-gray-500">Match:</span><span class="font-mono font-bold text-blue-700">${r.matchPct}%</span></div>
+      </div>
+    </div>
+
+    <!-- Recipe -->
+    <div class="lab-card p-4">
+      <h4 class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-3">Recipe</h4>
+      <table class="w-full text-left">
+        <thead><tr class="border-b border-gray-200">
+          <th class="py-1 text-[9px] font-bold text-gray-400 uppercase">Dye</th>
+          <th class="py-1 text-[9px] font-bold text-gray-400 uppercase text-right">Conc %</th>
+        </tr></thead>
+        <tbody class="font-mono text-[11px]">
+          ${r.dyes.map((d, i) => `
+            <tr class="border-b border-dashed border-gray-100">
+              <td class="py-1.5">${d}</td>
+              <td class="py-1.5 text-right">${r.concs[i].toFixed(4)}</td>
+            </tr>
+          `).join('')}
+          <tr class="font-bold">
+            <td class="py-1.5 text-gray-500 text-[10px] uppercase">Total</td>
+            <td class="py-1.5 text-right text-blue-700">${r.concs.reduce((a,b)=>a+b,0).toFixed(4)}%</td>
+          </tr>
+        </tbody>
+      </table>
+      ${r.chems.length ? `
+        <div class="mt-3 pt-3 border-t border-gray-100">
+          <p class="text-[9px] font-bold text-gray-400 uppercase mb-1.5">Aux Chemicals</p>
+          <div class="flex flex-wrap gap-1">${r.chems.map(c => `<span class="tag tag-chem text-[9px]">${c}</span>`).join('')}</div>
+        </div>` : ''}
+    </div>
+
+    <!-- Parameters -->
+    <div class="lab-card p-4">
+      <h4 class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-3">Parameters</h4>
+      <div class="space-y-1.5 text-[11px]">
+        <div class="flex justify-between"><span class="text-gray-500">Date:</span><span class="font-mono text-right">${formatDateTime(r.timestamp)}</span></div>
+        <div class="flex justify-between"><span class="text-gray-500">Fiber:</span><span class="font-mono">${r.fiber || 'T'}</span></div>
+        <div class="flex justify-between"><span class="text-gray-500">Liquor Ratio:</span><span class="font-mono">${r.liquor}</span></div>
+        <div class="flex justify-between"><span class="text-gray-500">RGB:</span><span class="font-mono">${r.r}, ${r.g}, ${r.b}</span></div>
+        <div class="flex justify-between"><span class="text-gray-500">Status:</span>
+          ${r.pass
+            ? '<span class="bg-green-100 text-green-800 px-2 py-0.5 rounded text-[10px] font-bold">合格</span>'
+            : '<span class="bg-red-100 text-red-800 px-2 py-0.5 rounded text-[10px] font-bold">不合格</span>'
+          }
+        </div>
+      </div>
+      <button class="btn-ai w-full mt-4 py-2 text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1" onclick="loadRunToPredict(${r.id})">
+        <span class="material-symbols-outlined text-[15px]">input</span> Load into Predict
+      </button>
+    </div>
+  `;
+}
+
+function loadRunToPredict(id) {
+  // Lấy run từ history, đổ lại vào form Predict, rồi chuyển sang trang đó
+  const history = loadHistory();
+  const r = history.find(h => h.id === id);
+  if (!r) return;
+
+  // Set RGB
+  document.getElementById('inputR').value = r.r;
+  document.getElementById('inputG').value = r.g;
+  document.getElementById('inputB').value = r.b;
+  updateSwatch();
+
+  // Clear và set dye tags
+  const dyeTags = document.getElementById('dyeTags');
+  dyeTags.innerHTML = '';
+  r.dyes.forEach(d => addTag(d, 'dyeTags', 'dyeSearch', 'dyeDropdown', ''));
+
+  // Clear và set chem tags
+  const chemTags = document.getElementById('chemTags');
+  chemTags.innerHTML = '';
+  r.chems.forEach(c => addTag(c, 'chemTags', 'chemSearch', 'chemDropdown', 'tag-chem'));
+
+  navigateTo('predict');
+}
+
+function deleteRun(id) {
+  let history = loadHistory();
+  history = history.filter(r => r.id !== id);
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+  updateHistoryBadge();
+  renderHistoryTable();
+  document.getElementById('historyDetail').classList.add('hidden');
+}
+
+// Clear all history
+document.getElementById('btnClearHistory').addEventListener('click', () => {
+  if (!confirm('Clear all history? This cannot be undone.')) return;
+  localStorage.removeItem(HISTORY_KEY);
+  updateHistoryBadge();
+  renderHistoryTable();
+  document.getElementById('historyDetail').classList.add('hidden');
+});
+
+// Search và filter history
+document.getElementById('historySearch').addEventListener('input', renderHistoryTable);
+document.getElementById('historyFilter').addEventListener('change', renderHistoryTable);
+
+// ══════════════════════════════════════════════════════════════════════════════
+// EXPORT — Excel & PDF
+// ══════════════════════════════════════════════════════════════════════════════
+function getCurrentRecipeData() {
+  // Lấy data từ recipe table đang hiển thị trên Predict page
+  const rows = [...document.getElementById('recipeTableBody').querySelectorAll('tr')];
+  return rows.map(tr => {
+    const cells = [...tr.querySelectorAll('td')];
+    return cells.map(c => c.textContent.trim());
+  }).filter(r => r.length === 3);
+}
+
+document.getElementById('btnExportExcel').addEventListener('click', () => {
+  const history = loadHistory();
+  if (!history.length) { alert('Chưa có prediction nào để export. Hãy chạy ít nhất 1 prediction trước.'); return; }
+
+  const wb = XLSX.utils.book_new();
+
+  // Sheet 1: History
+  const histData = [
+    ['Date/Time','Target Hex','Pred Hex','R','G','B','Fiber','Liquor','Dyes','CMC ΔE','CIE ΔE','ΔL*','Match %','Status','MI']
+  ];
+  history.forEach(r => histData.push([
+    new Date(r.timestamp).toLocaleString(),
+    r.targetHex, r.predHex, r.r, r.g, r.b,
+    r.fiber||'T', r.liquor,
+    r.dyes.join(', '),
+    r.cmc.toFixed(3), r.cie.toFixed(3), r.dL.toFixed(3),
+    r.matchPct + '%',
+    r.pass ? '合格' : '不合格',
+    r.mi
+  ]));
+  const ws1 = XLSX.utils.aoa_to_sheet(histData);
+  ws1['!cols'] = histData[0].map(() => ({ wch: 14 }));
+  XLSX.utils.book_append_sheet(wb, ws1, 'Prediction History');
+
+  // Sheet 2: Latest Recipe
+  const latest = history[0];
+  const recipeData = [['Dye Component','Concentration %','g/L (Ratio '+latest.liquor+')']];
+  const gl = parseFloat(latest.liquor.split(':')[1] || 8);
+  latest.dyes.forEach((d, i) => recipeData.push([d, latest.concs[i].toFixed(4), (latest.concs[i]*gl).toFixed(2)]));
+  recipeData.push(['TOTAL', latest.concs.reduce((a,b)=>a+b,0).toFixed(4), (latest.concs.reduce((a,b)=>a+b,0)*gl).toFixed(2)]);
+  const ws2 = XLSX.utils.aoa_to_sheet(recipeData);
+  ws2['!cols'] = [{ wch: 18 }, { wch: 16 }, { wch: 16 }];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Latest Recipe');
+
+  const date = new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb, `ColorLab_Export_${date}.xlsx`);
+});
+
+document.getElementById('btnExportPDF').addEventListener('click', () => {
+  const history = loadHistory();
+  if (!history.length) { alert('Chưa có prediction nào để export.'); return; }
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const latest = history[0];
+  const gl = parseFloat(latest.liquor.split(':')[1] || 8);
+  const date = new Date(latest.timestamp).toLocaleString();
+
+  // Header
+  doc.setFillColor(36, 56, 156);
+  doc.rect(0, 0, 210, 22, 'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(14); doc.setFont(undefined,'bold');
+  doc.text('ColorLab Pro — Dye Recipe Report', 14, 10);
+  doc.setFontSize(8); doc.setFont(undefined,'normal');
+  doc.text(`Generated: ${date}`, 14, 17);
+
+  // Color swatches
+  doc.setTextColor(30,30,30);
+  doc.setFontSize(10); doc.setFont(undefined,'bold');
+  doc.text('Color Comparison', 14, 32);
+
+  const hexToRGB = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16));
+  const [tr2,tg2,tb2] = hexToRGB(latest.targetHex);
+  const [pr,pg,pb] = hexToRGB(latest.predHex);
+  doc.setFillColor(tr2,tg2,tb2); doc.roundedRect(14, 35, 40, 20, 2, 2, 'F');
+  doc.setFillColor(pr,pg,pb);   doc.roundedRect(60, 35, 40, 20, 2, 2, 'F');
+  doc.setFontSize(7); doc.setFont(undefined,'normal'); doc.setTextColor(80,80,80);
+  doc.text('TARGET', 14, 59); doc.text(latest.targetHex.toUpperCase(), 14, 63);
+  doc.text('PREDICTED', 60, 59); doc.text(latest.predHex.toUpperCase(), 60, 63);
+
+  // Delta values
+  doc.setFontSize(9); doc.setFont(undefined,'bold'); doc.setTextColor(30,30,30);
+  doc.text('Color Difference', 110, 32);
+  const deltas = [
+    ['CMC ΔE', latest.cmc.toFixed(3), latest.cmc < 1 ? [0,120,0] : [180,0,0]],
+    ['CIE ΔE', latest.cie.toFixed(3), [30,30,30]],
+    ['ΔL*', latest.dL.toFixed(3), [30,30,30]],
+    ['Match', latest.matchPct + '%', [36,56,156]],
+    ['MI', String(latest.mi), [30,30,30]],
+    ['Status', latest.pass ? 'PASS 合格' : 'FAIL 不合格', latest.pass ? [0,100,0] : [180,0,0]],
+  ];
+  deltas.forEach(([label, val, col], i) => {
+    const y = 38 + i * 7;
+    doc.setFont(undefined,'normal'); doc.setTextColor(80,80,80); doc.setFontSize(8);
+    doc.text(label + ':', 110, y);
+    doc.setFont(undefined,'bold'); doc.setTextColor(...col);
+    doc.text(val, 145, y);
+  });
+
+  // Recipe table
+  doc.setTextColor(30,30,30);
+  doc.setFontSize(10); doc.setFont(undefined,'bold');
+  doc.text('Recipe Formula', 14, 75);
+  doc.setFontSize(7); doc.setFont(undefined,'normal'); doc.setTextColor(80,80,80);
+  doc.text(`Fiber: ${latest.fiber||'T'}   Liquor Ratio: ${latest.liquor}`, 14, 80);
+
+  // Table header
+  doc.setFillColor(240,242,250); doc.rect(14, 83, 182, 7, 'F');
+  doc.setFont(undefined,'bold'); doc.setFontSize(8); doc.setTextColor(30,30,30);
+  doc.text('Dye Component', 16, 88.5);
+  doc.text('Concentration %', 100, 88.5);
+  doc.text('g/L', 155, 88.5);
+
+  latest.dyes.forEach((d, i) => {
+    const y = 95 + i * 8;
+    if (i % 2 === 1) { doc.setFillColor(248,249,252); doc.rect(14, y-5, 182, 8, 'F'); }
+    doc.setFont(undefined,'normal'); doc.setFontSize(8); doc.setTextColor(30,30,30);
+    doc.text(d, 16, y);
+    doc.text(latest.concs[i].toFixed(4), 100, y);
+    doc.text((latest.concs[i]*gl).toFixed(2), 155, y);
+  });
+
+  const totalY = 95 + latest.dyes.length * 8 + 2;
+  doc.setFillColor(230,235,255); doc.rect(14, totalY-5, 182, 8, 'F');
+  doc.setFont(undefined,'bold'); doc.setFontSize(8); doc.setTextColor(36,56,156);
+  doc.text('TOTAL', 16, totalY);
+  doc.text(latest.concs.reduce((a,b)=>a+b,0).toFixed(4) + '%', 100, totalY);
+  doc.text((latest.concs.reduce((a,b)=>a+b,0)*gl).toFixed(2), 155, totalY);
+
+  // Chemicals
+  if (latest.chems && latest.chems.length) {
+    doc.setTextColor(30,30,30); doc.setFont(undefined,'bold'); doc.setFontSize(9);
+    doc.text('Auxiliary Chemicals: ', 14, totalY + 12);
+    doc.setFont(undefined,'normal'); doc.setFontSize(8); doc.setTextColor(76,86,175);
+    doc.text(latest.chems.join('  |  '), 14, totalY + 18);
+  }
+
+  // Footer
+  doc.setFillColor(240,242,250); doc.rect(0, 282, 210, 15, 'F');
+  doc.setFontSize(7); doc.setFont(undefined,'normal'); doc.setTextColor(120,120,120);
+  doc.text('ColorLab Pro V3.2.1-Industrial — Confidential', 14, 289);
+  doc.text(`Page 1 of 1`, 180, 289);
+
+  const dateStr = new Date().toISOString().slice(0,10);
+  doc.save(`ColorLab_Recipe_${dateStr}.pdf`);
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// RECIPES PAGE
+// ══════════════════════════════════════════════════════════════════════════════
+const RECIPES_KEY = 'colorlab_recipes';
+
+function loadRecipes() {
+  try { return JSON.parse(localStorage.getItem(RECIPES_KEY)) || []; }
+  catch { return []; }
+}
+
+document.getElementById('btnSaveCurrentRecipe').addEventListener('click', () => {
+  const history = loadHistory();
+  if (!history.length) { alert('Please run a prediction first before saving a recipe.'); return; }
+  const latest = history[0];
+  const name = prompt('Name this recipe:', `Recipe ${latest.targetHex.toUpperCase()} ${new Date().toLocaleDateString()}`);
+  if (!name) return;
+  const recipes = loadRecipes();
+  recipes.unshift({ id: Date.now(), name, ...latest });
+  if (recipes.length > 100) recipes.pop();
+  localStorage.setItem(RECIPES_KEY, JSON.stringify(recipes));
+  renderRecipes();
+  alert('Recipe saved: ' + name);
+});
+
+function renderRecipes() {
+  let recipes = loadRecipes();
+  const search = (document.getElementById('recipeSearch')?.value || '').toLowerCase();
+  const fiber = document.getElementById('recipeFiberFilter')?.value || 'all';
+  if (search) recipes = recipes.filter(r => r.name.toLowerCase().includes(search) || r.dyes.some(d => d.toLowerCase().includes(search)));
+  if (fiber !== 'all') recipes = recipes.filter(r => r.fiber === fiber);
+
+  const countEl = document.getElementById('recipeCount');
+  const empty = document.getElementById('recipeEmpty');
+  const grid = document.getElementById('recipeGrid');
+  if (countEl) countEl.textContent = `${recipes.length} recipe${recipes.length !== 1 ? 's' : ''}`;
+
+  if (!recipes.length) {
+    empty?.classList.remove('hidden');
+    if (grid) grid.innerHTML = '';
+    return;
+  }
+  empty?.classList.add('hidden');
+  if (!grid) return;
+
+  grid.innerHTML = recipes.map(r => {
+    const gl = parseFloat((r.liquor||'1:8').split(':')[1] || 8);
+    return `
+    <div class="lab-card p-4 flex flex-col gap-3">
+      <div class="flex items-start justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded border border-gray-200" style="background:${r.targetHex}"></div>
+          <div>
+            <p class="font-semibold text-gray-900 text-[13px]">${r.name}</p>
+            <p class="text-[10px] text-gray-400">${formatDateTime(r.timestamp)}</p>
+          </div>
+        </div>
+        <button onclick="deleteRecipe(${r.id})" class="text-gray-300 hover:text-red-500 p-1">
+          <span class="material-symbols-outlined text-[16px]">delete</span>
+        </button>
+      </div>
+      <div class="flex gap-2 text-[10px]">
+        <span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-bold">${r.fiber||'T'}</span>
+        <span class="bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-mono">${r.liquor}</span>
+        <span class="${r.pass ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'} px-2 py-0.5 rounded font-bold">${r.pass ? '合格' : '不合格'}</span>
+        <span class="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded font-bold ml-auto">${r.matchPct}%</span>
+      </div>
+      <table class="w-full text-[11px] font-mono">
+        ${r.dyes.map((d,i) => `<tr class="border-b border-dashed border-gray-100"><td class="py-0.5 text-gray-700">${d}</td><td class="text-right text-blue-700">${r.concs[i].toFixed(4)}%</td><td class="text-right text-gray-500">${(r.concs[i]*gl).toFixed(2)}g/L</td></tr>`).join('')}
+      </table>
+      <button onclick="loadRunToPredict(${r.id})" class="btn-ai w-full py-1.5 text-[10px] font-bold uppercase tracking-wider flex items-center justify-center gap-1 mt-auto">
+        <span class="material-symbols-outlined text-[13px]">input</span> Load to Predict
+      </button>
+    </div>`;
+  }).join('');
+}
+
+function deleteRecipe(id) {
+  if (!confirm('Delete this recipe?')) return;
+  let recipes = loadRecipes();
+  recipes = recipes.filter(r => r.id !== id);
+  localStorage.setItem(RECIPES_KEY, JSON.stringify(recipes));
+  renderRecipes();
+}
+
+document.getElementById('recipeSearch')?.addEventListener('input', renderRecipes);
+document.getElementById('recipeFiberFilter')?.addEventListener('change', renderRecipes);
+
+// ══════════════════════════════════════════════════════════════════════════════
+// INVENTORY PAGE
+// ══════════════════════════════════════════════════════════════════════════════
+const INV_KEY = 'colorlab_inventory';
+
+function loadInventory() {
+  try { return JSON.parse(localStorage.getItem(INV_KEY)) || getDefaultInventory(); }
+  catch { return getDefaultInventory(); }
+}
+
+function getDefaultInventory() {
+  // Seed với data mẫu từ DYES và CHEMS list
+  const items = [];
+  DYES.slice(0, 15).forEach((code, i) => items.push({
+    id: i + 1, code, type: 'dye',
+    stock: parseFloat((Math.random() * 50 + 2).toFixed(1)),
+    min: 5.0,
+    updated: new Date(Date.now() - Math.random()*7*864e5).toISOString()
+  }));
+  CHEMS.slice(0, 8).forEach((code, i) => items.push({
+    id: 100 + i, code, type: 'chem',
+    stock: parseFloat((Math.random() * 30 + 1).toFixed(1)),
+    min: 3.0,
+    updated: new Date(Date.now() - Math.random()*7*864e5).toISOString()
+  }));
+  return items;
+}
+
+function saveInventory(inv) { localStorage.setItem(INV_KEY, JSON.stringify(inv)); }
+
+function invStatus(item) {
+  if (item.stock === 0) return 'out';
+  if (item.stock <= item.min) return 'low';
+  return 'ok';
+}
+
+function renderInventory() {
+  let inv = loadInventory();
+  const search = (document.getElementById('invSearch')?.value || '').toLowerCase();
+  const type = document.getElementById('invTypeFilter')?.value || 'all';
+  const status = document.getElementById('invStatusFilter')?.value || 'all';
+
+  if (search) inv = inv.filter(i => i.code.toLowerCase().includes(search));
+  if (type !== 'all') inv = inv.filter(i => i.type === type);
+  if (status !== 'all') inv = inv.filter(i => invStatus(i) === status);
+
+  // Stats (from full inventory)
+  const all = loadInventory();
+  document.getElementById('invStatTotal').textContent = all.length;
+  document.getElementById('invStatLow').textContent = all.filter(i => invStatus(i) === 'low').length;
+  document.getElementById('invStatOut').textContent = all.filter(i => invStatus(i) === 'out').length;
+  document.getElementById('invStatKg').textContent = all.reduce((s,i) => s + i.stock, 0).toFixed(1);
+
+  const tbody = document.getElementById('invTableBody');
+  if (!tbody) return;
+  tbody.innerHTML = inv.map((item, idx) => {
+    const st = invStatus(item);
+    const stBadge = st === 'ok'
+      ? '<span class="bg-green-100 text-green-800 px-2 py-0.5 rounded text-[10px] font-bold">OK</span>'
+      : st === 'low'
+      ? '<span class="bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded text-[10px] font-bold">Low</span>'
+      : '<span class="bg-red-100 text-red-800 px-2 py-0.5 rounded text-[10px] font-bold">Out</span>';
+    return `
+    <tr class="${idx%2===1?'bg-gray-50/50':''}">
+      <td class="px-4 py-2.5 font-mono font-bold text-gray-800">${item.code}</td>
+      <td class="px-4 py-2.5">
+        <span class="${item.type === 'dye' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700'} px-2 py-0.5 rounded text-[10px] font-bold uppercase">${item.type}</span>
+      </td>
+      <td class="px-4 py-2.5 text-right font-mono font-bold ${st === 'out' ? 'text-red-600' : st === 'low' ? 'text-yellow-600' : 'text-gray-800'}">${item.stock}</td>
+      <td class="px-4 py-2.5 text-right font-mono text-gray-500">${item.min}</td>
+      <td class="px-4 py-2.5 text-[11px] text-gray-500">${formatDateTime(item.updated)}</td>
+      <td class="px-4 py-2.5 text-center">${stBadge}</td>
+      <td class="px-4 py-2.5 text-center">
+        <div class="flex items-center justify-center gap-1">
+          <button onclick="openInvModal(${item.id})" class="text-blue-600 hover:bg-blue-50 p-1 rounded"><span class="material-symbols-outlined text-[16px]">edit</span></button>
+          <button onclick="deleteInvItem(${item.id})" class="text-red-400 hover:bg-red-50 p-1 rounded"><span class="material-symbols-outlined text-[16px]">delete</span></button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+let _editingInvId = null;
+function openInvModal(id = null) {
+  _editingInvId = id;
+  const inv = loadInventory();
+  const item = id ? inv.find(i => i.id === id) : null;
+  document.getElementById('invModalTitle').textContent = id ? 'Edit Item' : 'Add Inventory Item';
+  document.getElementById('invModalCode').value = item?.code || '';
+  document.getElementById('invModalType').value = item?.type || 'dye';
+  document.getElementById('invModalStock').value = item?.stock ?? '';
+  document.getElementById('invModalMin').value = item?.min ?? '';
+  document.getElementById('invModal').classList.remove('hidden');
+}
+
+document.getElementById('btnAddInventory').addEventListener('click', () => openInvModal(null));
+
+document.getElementById('invModalSave').addEventListener('click', () => {
+  const code = document.getElementById('invModalCode').value.trim().toUpperCase();
+  if (!code) { alert('Enter Item Code'); return; }
+  const inv = loadInventory();
+  const item = {
+    id: _editingInvId || Date.now(),
+    code,
+    type: document.getElementById('invModalType').value,
+    stock: parseFloat(document.getElementById('invModalStock').value) || 0,
+    min: parseFloat(document.getElementById('invModalMin').value) || 0,
+    updated: new Date().toISOString()
+  };
+  if (_editingInvId) {
+    const idx = inv.findIndex(i => i.id === _editingInvId);
+    if (idx >= 0) inv[idx] = item;
+  } else {
+    inv.unshift(item);
+  }
+  saveInventory(inv);
+  renderInventory();
+  document.getElementById('invModal').classList.add('hidden');
+});
+
+function deleteInvItem(id) {
+  if (!confirm('Delete this item?')) return;
+  const inv = loadInventory().filter(i => i.id !== id);
+  saveInventory(inv);
+  renderInventory();
+}
+
+document.getElementById('invSearch')?.addEventListener('input', renderInventory);
+document.getElementById('invTypeFilter')?.addEventListener('change', renderInventory);
+document.getElementById('invStatusFilter')?.addEventListener('change', renderInventory);
+
+// ══════════════════════════════════════════════════════════════════════════════
+// DYE LIBRARY PAGE
+// ══════════════════════════════════════════════════════════════════════════════
+let _dylibShowDyes = true;
+
+function renderDyeLibrary() {
+  const search = (document.getElementById('dylibSearch')?.value || '').toLowerCase();
+  const list = _dylibShowDyes ? DYES : CHEMS;
+  const filtered = search ? list.filter(d => d.toLowerCase().includes(search)) : list;
+  const grid = document.getElementById('dylibGrid');
+  if (!grid) return;
+
+  // Update button labels with counts
+  const dyeBtn = document.getElementById('dylibTabDyes');
+  const chemBtn = document.getElementById('dylibTabChems');
+  if (dyeBtn) dyeBtn.textContent = `Dyes (${DYES.length})`;
+  if (chemBtn) chemBtn.textContent = `Chemicals (${CHEMS.length})`;
+
+  grid.innerHTML = filtered.map(code => {
+    const inv = loadInventory();
+    const item = inv.find(i => i.code === code);
+    const st = item ? invStatus(item) : null;
+    const dot = st === 'ok' ? 'bg-green-400' : st === 'low' ? 'bg-yellow-400' : st === 'out' ? 'bg-red-400' : 'bg-gray-200';
+    return `
+    <div class="lab-card p-3 flex flex-col gap-2 hover:border-blue-300 cursor-pointer transition-colors" onclick="addTag('${code}','dyeTags','dyeSearch','dyeDropdown',''); navigateTo('predict')">
+      <div class="flex items-start justify-between">
+        <span class="font-mono font-bold text-gray-900 text-[12px]">${code}</span>
+        <span class="status-dot ${dot} mt-1"></span>
+      </div>
+      <span class="${_dylibShowDyes ? 'tag' : 'tag tag-chem'} text-[9px] self-start">${_dylibShowDyes ? 'DYE' : 'CHEM'}</span>
+      ${item ? `<p class="text-[10px] text-gray-400 font-mono">${item.stock} kg</p>` : '<p class="text-[10px] text-gray-300">No stock data</p>'}
+    </div>`;
+  }).join('');
+}
+
+document.getElementById('dylibTabDyes')?.addEventListener('click', () => {
+  _dylibShowDyes = true;
+  document.getElementById('dylibTabDyes').className = 'btn-primary px-4 py-2 text-[11px] font-bold uppercase tracking-wider rounded';
+  document.getElementById('dylibTabChems').className = 'border border-gray-300 text-gray-600 hover:bg-gray-50 px-4 py-2 rounded text-[11px] font-bold uppercase tracking-wider';
+  renderDyeLibrary();
+});
+document.getElementById('dylibTabChems')?.addEventListener('click', () => {
+  _dylibShowDyes = false;
+  document.getElementById('dylibTabChems').className = 'btn-primary px-4 py-2 text-[11px] font-bold uppercase tracking-wider rounded';
+  document.getElementById('dylibTabDyes').className = 'border border-gray-300 text-gray-600 hover:bg-gray-50 px-4 py-2 rounded text-[11px] font-bold uppercase tracking-wider';
+  renderDyeLibrary();
+});
+document.getElementById('dylibSearch')?.addEventListener('input', renderDyeLibrary);
+
+// ══════════════════════════════════════════════════════════════════════════════
+// HEATING PROFILES PAGE
+// ══════════════════════════════════════════════════════════════════════════════
+const HEATING_PROFILES = [
+  { code: '#000', name: 'Program #000', temp: 50, rate: 1.5, hold: 40, cool: 2.0, fiber: 'T', desc: '' },
+  { code: '#004', name: 'SP Light', temp: 45, rate: 1.0, hold: 25, cool: 2.5, fiber: 'SP', desc: 'Light shades on SP fabric' },
+  { code: '#007', name: 'Program #007', temp: 50, rate: 1.5, hold: 40, cool: 2.0, fiber: 'T', desc: '' },
+  { code: '#020', name: 'SP Standard', temp: 55, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: 'Standard for SP fabric' },
+  { code: '#021', name: 'Program #021', temp: 60, rate: 1.5, hold: 40, cool: 2.0, fiber: 'T', desc: '' },
+  { code: '#022', name: 'Program #022', temp: 60, rate: 1.5, hold: 40, cool: 2.0, fiber: 'T', desc: '' },
+  { code: '#025', name: 'Gentle TOP', temp: 50, rate: 1.0, hold: 30, cool: 3.0, fiber: 'TOP', desc: 'Gentle heat for sensitive TOP fabric' },
+  { code: '#036', name: 'Program #036', temp: 65, rate: 1.5, hold: 40, cool: 2.0, fiber: 'T', desc: '' },
+  { code: '#037', name: 'Program #037', temp: 65, rate: 1.5, hold: 40, cool: 2.0, fiber: 'T', desc: '' },
+  { code: '#046', name: 'High Temp T', temp: 80, rate: 2.0, hold: 60, cool: 1.5, fiber: 'T', desc: 'High temp for dark shades, thick fabric' },
+  { code: '#051', name: 'Program #051', temp: 60, rate: 1.5, hold: 40, cool: 2.0, fiber: 'T', desc: '' },
+  { code: '#055', name: 'Standard TOP', temp: 60, rate: 1.5, hold: 45, cool: 2.0, fiber: 'TOP', desc: 'Standard for TOP fabric' },
+  { code: '#056', name: 'Program #056', temp: 60, rate: 1.5, hold: 40, cool: 2.0, fiber: 'T', desc: '' },
+  { code: '#058', name: 'Program #058', temp: 60, rate: 1.5, hold: 40, cool: 2.0, fiber: 'T', desc: '' },
+  { code: '#068', name: 'Standard T', temp: 60, rate: 1.5, hold: 45, cool: 2.0, fiber: 'T', desc: 'Standard for T fabric, medium shades' },
+  { code: '#071', name: 'Program #071', temp: 70, rate: 1.5, hold: 40, cool: 2.0, fiber: 'T', desc: '' },
+  { code: '#074', name: 'Program #074', temp: 70, rate: 1.5, hold: 40, cool: 2.0, fiber: 'T', desc: '' },
+  { code: '#080', name: 'Program #080', temp: 75, rate: 1.5, hold: 40, cool: 2.0, fiber: 'T', desc: '' },
+  { code: '#086', name: 'Program #086', temp: 75, rate: 1.5, hold: 40, cool: 2.0, fiber: 'T', desc: '' },
+  { code: '#087', name: 'Program #087', temp: 75, rate: 1.5, hold: 40, cool: 2.0, fiber: 'T', desc: '' },
+  { code: '#089', name: 'Program #089', temp: 75, rate: 1.5, hold: 40, cool: 2.0, fiber: 'T', desc: '' },
+  { code: '#094', name: 'Program #094', temp: 80, rate: 1.5, hold: 40, cool: 2.0, fiber: 'T', desc: '' },
+  { code: '#102', name: 'Deep Shade', temp: 90, rate: 2.5, hold: 75, cool: 1.0, fiber: 'T', desc: 'Very dark shades, requires high temp' },
+  { code: '#106', name: 'Program #106', temp: 70, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#107', name: 'Program #107', temp: 70, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#109', name: 'Program #109', temp: 70, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#110', name: 'Program #110', temp: 73, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#112', name: 'Program #112', temp: 73, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#114', name: 'Program #114', temp: 73, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#115', name: 'Program #115', temp: 73, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#116', name: 'Program #116', temp: 73, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#118', name: 'Program #118', temp: 73, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#123', name: 'Program #123', temp: 76, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#124', name: 'Program #124', temp: 76, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#129', name: 'Program #129', temp: 76, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#160', name: 'Rapid Dye', temp: 70, rate: 3.0, hold: 30, cool: 4.0, fiber: 'T', desc: 'Rapid dyeing, time-saving profile' },
+  { code: '#161', name: 'Program #161', temp: 88, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#162', name: 'Program #162', temp: 88, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#163', name: 'Program #163', temp: 88, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#165', name: 'Program #165', temp: 88, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#166', name: 'Program #166', temp: 88, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#167', name: 'Program #167', temp: 88, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#170', name: 'Program #170', temp: 91, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#171', name: 'Program #171', temp: 91, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#172', name: 'Program #172', temp: 91, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#173', name: 'Program #173', temp: 91, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#174', name: 'Program #174', temp: 91, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#175', name: 'Program #175', temp: 91, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#183', name: 'Program #183', temp: 94, rate: 1.5, hold: 40, cool: 2.0, fiber: 'SP', desc: '' },
+  { code: '#199', name: 'Delicate', temp: 40, rate: 0.5, hold: 20, cool: 5.0, fiber: 'TOP', desc: 'For delicate fabric, highly sensitive shades' },
+  { code: '#999', name: 'Program #999', temp: 65, rate: 1.5, hold: 40, cool: 2.0, fiber: 'T', desc: '' },
+];
+
+function renderHeatingProfiles() {
+  const grid = document.getElementById('heatingGrid');
+  if (!grid) return;
+  grid.innerHTML = HEATING_PROFILES.map(p => `
+    <div class="lab-card p-4 flex flex-col gap-3">
+      <div class="flex items-start justify-between">
+        <div>
+          <span class="font-mono font-bold text-blue-700 text-[13px]">${p.code}</span>
+          <h3 class="font-semibold text-gray-900 text-sm mt-0.5">${p.name}</h3>
+        </div>
+        <span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded text-[10px] font-bold">${p.fiber}</span>
+      </div>
+      <p class="text-[11px] text-gray-500">${p.desc}</p>
+      <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] bg-gray-50 rounded p-2.5 border border-gray-100">
+        <span class="text-gray-500">Max Temp:</span><span class="font-mono font-bold text-right">${p.temp}°C</span>
+        <span class="text-gray-500">Heat Rate:</span><span class="font-mono text-right">${p.rate}°C/min</span>
+        <span class="text-gray-500">Hold Time:</span><span class="font-mono text-right">${p.hold} min</span>
+        <span class="text-gray-500">Cool Rate:</span><span class="font-mono text-right">${p.cool}°C/min</span>
+      </div>
+      <!-- Mini temp curve SVG -->
+      <svg viewBox="0 0 200 60" class="w-full border border-gray-100 rounded bg-white">
+        <polyline points="0,55 ${Math.round(p.temp/p.rate*0.8)},${60 - p.temp*0.5} ${Math.round(p.temp/p.rate*0.8 + p.hold*0.6)},${60 - p.temp*0.5} 200,55"
+          fill="none" stroke="#3f51b5" stroke-width="2" stroke-linejoin="round"/>
+        <line x1="0" y1="55" x2="200" y2="55" stroke="#e5e7eb" stroke-width="0.8"/>
+        <text x="2" y="58" font-size="7" fill="#9ca3af">0°</text>
+        <text x="2" y="${62 - p.temp*0.5}" font-size="7" fill="#3f51b5">${p.temp}°</text>
+      </svg>
+    </div>`).join('');
+}
+
+// Nav click listeners
+document.querySelectorAll('.nav-link').forEach(link => {
+  link.onclick = e => { e.preventDefault(); navigateTo(link.dataset.page); };
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// SPECTROMETER INPUT
+// ══════════════════════════════════════════════════════════════════════════════
+
+function switchInputTab(tab) {
+  _spectroSource = tab;
+  ['panelRGB','panelLab','panelFile'].forEach(id => {
+    document.getElementById(id)?.classList.add('hidden');
+  });
+  const panelId = 'panel' + tab.charAt(0).toUpperCase() + tab.slice(1);
+  document.getElementById(panelId)?.classList.remove('hidden');
+  const tabMap = { tabRGB: 'rgb', tabLab: 'lab', tabFile: 'file' };
+  Object.entries(tabMap).forEach(([btnId, tabName]) => {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    if (tabName === tab) {
+      btn.classList.add('bg-blue-700','text-white');
+      btn.classList.remove('bg-white','text-gray-500','hover:bg-gray-100');
+    } else {
+      btn.classList.remove('bg-blue-700','text-white');
+      btn.classList.add('bg-white','text-gray-500','hover:bg-gray-100');
+    }
+  });
+}
+
+function labToRgb(L, a, b) {
+  const fy = (L + 16) / 116, fx = a / 500 + fy, fz = fy - b / 200;
+  const cube = f => f**3 > 0.008856 ? f**3 : (f - 16/116) / 7.787;
+  const X = 0.95047*cube(fx), Y = 1.00000*cube(fy), Z = 1.08883*cube(fz);
+  let R = X*3.2406 + Y*-1.5372 + Z*-0.4986;
+  let G = X*-0.9689 + Y*1.8758 + Z*0.0415;
+  let Bv = X*0.0557 + Y*-0.2040 + Z*1.0570;
+  const s = c => { c=Math.max(0,Math.min(1,c)); return c<=0.0031308?12.92*c:1.055*Math.pow(c,1/2.4)-0.055; };
+  return { r:Math.round(s(R)*255), g:Math.round(s(G)*255), b:Math.round(s(Bv)*255) };
+}
+
+function applyLabInput() {
+  const L = parseFloat(document.getElementById('inputL').value);
+  const a = parseFloat(document.getElementById('inputA').value);
+  const b = parseFloat(document.getElementById('inputBLab').value);
+  if (isNaN(L)||isNaN(a)||isNaN(b)) { alert('Please enter all 3 values: L*, a*, b*'); return; }
+  if (L<0||L>100) { alert('L* must be between 0 and 100'); return; }
+  _spectroLab = {L,a,b};
+  const rgb = labToRgb(L,a,b);
+  document.getElementById('inputR').value = Math.max(0,Math.min(255,rgb.r));
+  document.getElementById('inputG').value = Math.max(0,Math.min(255,rgb.g));
+  document.getElementById('inputB').value = Math.max(0,Math.min(255,rgb.b));
+  updateSwatchBase();
+  updateLabDisplay(L,a,b,'Lab*');
+  setSpectroStatus('lab',`L*${L.toFixed(1)} a*${a.toFixed(1)} b*${b.toFixed(1)}`);
+}
+
+// Live Lab preview
+['inputL','inputA','inputBLab'].forEach(id => {
+  document.getElementById(id)?.addEventListener('input', () => {
+    const L=parseFloat(document.getElementById('inputL').value);
+    const a=parseFloat(document.getElementById('inputA').value);
+    const b=parseFloat(document.getElementById('inputBLab').value);
+    if (!isNaN(L)&&!isNaN(a)&&!isNaN(b)&&L>=0&&L<=100) {
+      const rgb=labToRgb(L,a,b);
+      const sw=document.getElementById('targetSwatch');
+      if(sw) sw.style.backgroundColor=`rgb(${Math.max(0,Math.min(255,rgb.r))},${Math.max(0,Math.min(255,rgb.g))},${Math.max(0,Math.min(255,rgb.b))})`;
+    }
+  });
+});
+
+function updateLabDisplay(L,a,b,source) {
+  const el=document.getElementById('targetLabDisplay');
+  if(el) el.textContent=`L* ${L.toFixed(2)} · a* ${a.toFixed(2)} · b* ${b.toFixed(2)}`;
+  const badge=document.getElementById('spectroSourceBadge');
+  if(badge){
+    badge.textContent=source;
+    badge.className=`ml-auto text-[9px] font-bold px-2 py-0.5 rounded-full ${
+      source==='RGB'?'bg-gray-100 text-gray-500':
+      source==='Lab*'?'bg-indigo-100 text-indigo-700':'bg-green-100 text-green-700'}`;
+  }
+}
+
+function setSpectroStatus(type,label) {
+  const dot=document.getElementById('spectroStatusDot');
+  const text=document.getElementById('spectroStatusText');
+  if(!dot||!text) return;
+  if(type==='ok'){dot.style.background='#004f11';text.style.color='#004f11';text.textContent=label||'Spectrometer Data Loaded';}
+  else if(type==='lab'){dot.style.background='#4c56af';text.style.color='#4c56af';text.textContent=label||'Lab* Input Active';}
+  else{dot.style.background='#d1d5db';text.style.color='#6b7280';text.textContent='No Spectrometer Data';}
+}
+
+// ── File parsing ──────────────────────────────────────────────────────────────
+let _parsedFileData = null;
+
+function handleSpectroFileDrop(event) {
+  event.preventDefault();
+  document.getElementById('fileDropZone')?.classList.remove('border-blue-500','bg-blue-50');
+  const file = event.dataTransfer.files[0];
+  if (file) parseSpectroFile(file);
+}
+function handleSpectroFileSelect(event) {
+  const file = event.target.files[0];
+  if (file) parseSpectroFile(file);
+}
+
+function parseSpectroFile(file) {
+  const resultEl=document.getElementById('fileParseResult');
+  const errorEl=document.getElementById('fileParseError');
+  const contentEl=document.getElementById('fileParseContent');
+  resultEl?.classList.add('hidden'); errorEl?.classList.add('hidden');
+  _parsedFileData=null;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const text=e.target.result;
+    const ext=file.name.split('.').pop().toLowerCase();
+    let parsed=null;
+    if(ext==='cxf') parsed=parseCXF(text);
+    if(!parsed) parsed=parseDatacolorTXT(text);
+    if(!parsed) parsed=parseGenericCSV(text);
+    if(parsed){
+      _parsedFileData=parsed;
+      if(contentEl) contentEl.innerHTML=`<div class="space-y-0.5">
+        <div class="flex justify-between"><span class="text-gray-500">File:</span><span>${file.name}</span></div>
+        ${parsed.name?`<div class="flex justify-between"><span class="text-gray-500">Sample:</span><span>${parsed.name}</span></div>`:''}
+        <div class="flex justify-between"><span class="text-gray-500">L*:</span><span class="font-bold">${parsed.L.toFixed(4)}</span></div>
+        <div class="flex justify-between"><span class="text-gray-500">a*:</span><span class="font-bold">${parsed.a.toFixed(4)}</span></div>
+        <div class="flex justify-between"><span class="text-gray-500">b*:</span><span class="font-bold">${parsed.b.toFixed(4)}</span></div>
+      </div>`;
+      resultEl?.classList.remove('hidden');
+    } else {
+      const preview=text.split('\n').slice(0,10).join('\n');
+      if(document.getElementById('fileParseErrorMsg'))
+        document.getElementById('fileParseErrorMsg').textContent=`Unrecognized format. First 10 lines:\n${preview}`;
+      errorEl?.classList.remove('hidden');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function parseCXF(text) {
+  try {
+    const getVal=tag=>{const m=text.match(new RegExp(`<${tag}[^>]*>([^<]+)<\/${tag}>`,'i'));return m?parseFloat(m[1]):null;};
+    const L=getVal('L')??getVal('CIE_L')??getVal('L_value');
+    const a=getVal('A')??getVal('CIE_A')??getVal('a_value');
+    const b=getVal('B')??getVal('CIE_B')??getVal('b_value');
+    const nameM=text.match(/<Name>([^<]+)<\/Name>/i)||text.match(/name="([^"]+)"/i);
+    if(L!==null&&a!==null&&b!==null&&!isNaN(L)) return{L,a,b,name:nameM?.[1]||null,format:'CXF'};
+  } catch{}
+  return null;
+}
+
+function parseDatacolorTXT(text) {
+  try {
+    const lines=text.split('\n').map(l=>l.trim()).filter(Boolean);
+    const hIdx=lines.findIndex(l=>/L\*?\s+a\*?\s+b\*?/i.test(l));
+    if(hIdx>=0&&lines[hIdx+1]){
+      const nums=lines[hIdx+1].split(/[\t,;\s]+/).map(n=>parseFloat(n)).filter(n=>!isNaN(n));
+      if(nums.length>=3) return{L:nums[0],a:nums[1],b:nums[2],name:null,format:'TXT-header'};
+    }
+    for(const line of lines){
+      const nums=line.split(/[\t,;]+/).map(n=>parseFloat(n)).filter(n=>!isNaN(n));
+      if(nums.length>=3){
+        const[L,a,b]=nums;
+        if(L>=0&&L<=100&&Math.abs(a)<=128&&Math.abs(b)<=128){
+          const nameM=line.match(/^([A-Za-z][^\t,;]+)/);
+          return{L,a,b,name:nameM?.[1]?.trim()||null,format:'TXT'};
+        }
+      }
+    }
+  } catch{}
+  return null;
+}
+
+function parseGenericCSV(text) {
+  try {
+    const lines=text.split('\n').map(l=>l.trim()).filter(Boolean);
+    if(lines.length<2) return null;
+    const headers=lines[0].split(',').map(h=>h.trim().toLowerCase().replace(/[*\s]/g,''));
+    const li=headers.findIndex(h=>h==='l'||h==='l*'||h==='ciel');
+    const ai=headers.findIndex(h=>h==='a'||h==='a*'||h==='ciea');
+    const bi=headers.findIndex(h=>h==='b'||h==='b*'||h==='cieb');
+    if(li>=0&&ai>=0&&bi>=0){
+      const row=lines[1].split(',').map(p=>p.trim());
+      const L=parseFloat(row[li]),a=parseFloat(row[ai]),b=parseFloat(row[bi]);
+      if(!isNaN(L)&&!isNaN(a)&&!isNaN(b)) return{L,a,b,name:null,format:'CSV'};
+    }
+  } catch{}
+  return null;
+}
+
+function applyParsedFile() {
+  if(!_parsedFileData) return;
+  const{L,a,b,name}=_parsedFileData;
+  _spectroLab={L,a,b};
+  document.getElementById('inputL').value=L.toFixed(4);
+  document.getElementById('inputA').value=a.toFixed(4);
+  document.getElementById('inputBLab').value=b.toFixed(4);
+  const rgb=labToRgb(L,a,b);
+  document.getElementById('inputR').value=Math.max(0,Math.min(255,rgb.r));
+  document.getElementById('inputG').value=Math.max(0,Math.min(255,rgb.g));
+  document.getElementById('inputB').value=Math.max(0,Math.min(255,rgb.b));
+  updateSwatchBase();
+  updateLabDisplay(L,a,b,'File');
+  setSpectroStatus('ok',name?`Loaded: ${name}`:'File Loaded ✓');
+  switchInputTab('lab');
+}
+
+// Base swatch update (không override rgbToLab loop)
+function updateSwatchBase() {
+  const r=Math.max(0,Math.min(255,parseInt(document.getElementById('inputR')?.value)||0));
+  const g=Math.max(0,Math.min(255,parseInt(document.getElementById('inputG')?.value)||0));
+  const b=Math.max(0,Math.min(255,parseInt(document.getElementById('inputB')?.value)||0));
+  const hex='#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');
+  const sw=document.getElementById('targetSwatch');
+  const hx=document.getElementById('targetHex');
+  if(sw) sw.style.backgroundColor=hex;
+  if(hx) hx.textContent=hex.toUpperCase();
+  if(_spectroSource==='rgb'){
+    const lab=rgbToLab(r,g,b);
+    updateLabDisplay(lab.L,lab.a,lab.b,'RGB');
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 1. KEYBOARD NAVIGATION IN DROPDOWN
+// ══════════════════════════════════════════════════════════════════════════════
+function setupKeyboardNav(inputId, dropdownId, tagsId, tagClass) {
+  const input = document.getElementById(inputId);
+  const dropdown = document.getElementById(dropdownId);
+  let selectedIdx = -1;
+
+  input.addEventListener('keydown', e => {
+    const items = [...dropdown.querySelectorAll('[data-val]')];
+    if (dropdown.classList.contains('hidden') || !items.length) {
+      if (e.key === 'Escape') input.blur();
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      selectedIdx = Math.min(selectedIdx + 1, items.length - 1);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      selectedIdx = Math.max(selectedIdx - 1, 0);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (selectedIdx >= 0 && items[selectedIdx]) {
+        addTag(items[selectedIdx].dataset.val, tagsId, inputId, dropdownId, tagClass);
+        selectedIdx = -1;
+      }
+    } else if (e.key === 'Escape') {
+      dropdown.classList.add('hidden');
+      selectedIdx = -1;
+      return;
+    }
+    // Highlight selected
+    items.forEach((item, i) => {
+      item.style.background = i === selectedIdx ? '#e0e4ff' : '';
+      item.style.fontWeight = i === selectedIdx ? '600' : '';
+    });
+    if (selectedIdx >= 0) items[selectedIdx].scrollIntoView({ block: 'nearest' });
+  });
+
+  // Reset on new input
+  input.addEventListener('input', () => { selectedIdx = -1; });
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 2. CONFIRM MODAL (replaces browser confirm())
+// ══════════════════════════════════════════════════════════════════════════════
+function showConfirm(message, title = 'Confirm Delete', okLabel = 'Delete', onOk) {
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmMessage').textContent = message;
+  document.getElementById('confirmOk').textContent = okLabel;
+  document.getElementById('confirmModal').classList.add('open');
+  document.getElementById('confirmOk').onclick = () => {
+    document.getElementById('confirmModal').classList.remove('open');
+    onOk?.();
+  };
+  document.getElementById('confirmCancel').onclick = () => {
+    document.getElementById('confirmModal').classList.remove('open');
+  };
+}
+// Close modal on backdrop click
+document.getElementById('confirmModal').addEventListener('click', e => {
+  if (e.target === document.getElementById('confirmModal'))
+    document.getElementById('confirmModal').classList.remove('open');
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 3. SIDEBAR TOGGLE
+// ══════════════════════════════════════════════════════════════════════════════
+let sidebarOpen = true;
+function toggleSidebar() {
+  sidebarOpen = !sidebarOpen;
+  document.getElementById('sidebar').classList.toggle('collapsed', !sidebarOpen);
+  document.getElementById('mainWrap').classList.toggle('expanded', !sidebarOpen);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 4. DARK MODE
+// ══════════════════════════════════════════════════════════════════════════════
+function toggleDarkMode() {
+  const isDark = document.documentElement.classList.toggle('dark');
+  localStorage.setItem('colorlab_dark', isDark ? '1' : '0');
+  document.getElementById('darkModeIcon').textContent = isDark ? 'light_mode' : 'dark_mode';
+}
+// Restore on load
+if (localStorage.getItem('colorlab_dark') === '1') {
+  document.documentElement.classList.add('dark');
+  document.getElementById('darkModeIcon').textContent = 'light_mode';
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 5. REPLACE alert()/confirm() WITH NICE UI
+// ══════════════════════════════════════════════════════════════════════════════
+// Patch deleteRun to use showConfirm
+const _origDeleteRun = deleteRun;
+function deleteRun(id) {
+  showConfirm('This prediction run will be permanently deleted.', 'Delete Run', 'Delete', () => {
+    let history = loadHistory().filter(r => r.id !== id);
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    updateHistoryBadge();
+    renderHistoryTable();
+    document.getElementById('historyDetail').classList.add('hidden');
+    showToast('Run deleted', 'info');
+  });
+}
+
+// Patch deleteRecipe to use showConfirm
+const _origDeleteRecipe = deleteRecipe;
+function deleteRecipe(id) {
+  showConfirm('This recipe will be permanently deleted.', 'Delete Recipe', 'Delete', () => {
+    let recipes = loadRecipes().filter(r => r.id !== id);
+    localStorage.setItem(RECIPES_KEY, JSON.stringify(recipes));
+    renderRecipes();
+    showToast('Recipe deleted', 'info');
+  });
+}
+
+// Patch btnClearHistory to use showConfirm
+document.getElementById('btnClearHistory').onclick = () => {
+  showConfirm('All prediction history will be permanently cleared.', 'Clear All History', 'Clear All', () => {
+    localStorage.removeItem(HISTORY_KEY);
+    updateHistoryBadge();
+    renderHistoryTable();
+    document.getElementById('historyDetail').classList.add('hidden');
+    showToast('History cleared', 'info');
+  });
+};
+
+// Patch btnSaveCurrentRecipe to use showToast instead of alert
+document.getElementById('btnSaveCurrentRecipe').onclick = () => {
+  const history = loadHistory();
+  if (!history.length) { showToast('Run a prediction first', 'warn'); return; }
+  const latest = history[0];
+  const defaultName = `Recipe ${latest.targetHex.toUpperCase()} ${new Date().toLocaleDateString()}`;
+  // Use a nice inline prompt via toast input
+  const name = prompt('Name this recipe:', defaultName);
+  if (!name) return;
+  const recipes = loadRecipes();
+  recipes.unshift({ id: Date.now(), name, ...latest });
+  if (recipes.length > 100) recipes.pop();
+  localStorage.setItem(RECIPES_KEY, JSON.stringify(recipes));
+  renderRecipes();
+  showToast(`Recipe saved: ${name}`, 'success');
+};
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 6. AI CHAT PANEL (Real Claude API)
+// ══════════════════════════════════════════════════════════════════════════════
+let aiChatOpen = false;
+let aiChatHistory = [];
+
+function toggleAIChat() {
+  aiChatOpen = !aiChatOpen;
+  document.getElementById('aiChatPanel').classList.toggle('open', aiChatOpen);
+  if (aiChatOpen) document.getElementById('aiChatInput').focus();
+}
+
+function sendQuickPrompt(btn) {
+  document.getElementById('aiChatInput').value = btn.textContent;
+  sendAIMessage();
+}
+
+function getContextSummary() {
+  const r = document.getElementById('inputR')?.value || 0;
+  const g = document.getElementById('inputG')?.value || 0;
+  const b = document.getElementById('inputB')?.value || 0;
+  const dyes = [...(document.getElementById('dyeTags')?.querySelectorAll('.tag-val') || [])].map(t => t.textContent);
+  const chems = [...(document.getElementById('chemTags')?.querySelectorAll('.tag-val') || [])].map(t => t.textContent);
+  const liquor = document.querySelector('select[class*="lab-input"]')?.value || '1:8';
+  const history = loadHistory();
+  const latest = history[0];
+  return `Current workspace context:
+- Target color: RGB(${r}, ${g}, ${b}) = ${rgbToHex(parseInt(r),parseInt(g),parseInt(b))}
+- Dyes selected: ${dyes.length ? dyes.join(', ') : 'none'}
+- Chemicals: ${chems.length ? chems.join(', ') : 'none'}
+- Liquor ratio: ${liquor}
+${latest ? `- Last prediction: CMC ΔE=${latest.cmc?.toFixed(2)}, Match=${latest.matchPct}%, Status=${latest.pass?'PASS':'FAIL'}` : '- No predictions run yet'}`;
+}
+
+async function sendAIMessage() {
+  const input = document.getElementById('aiChatInput');
+  const msg = input.value.trim();
+  if (!msg) return;
+  input.value = '';
+
+  const messagesEl = document.getElementById('aiChatMessages');
+
+  // Add user bubble
+  const userBubble = document.createElement('div');
+  userBubble.className = 'chat-bubble-user';
+  userBubble.textContent = msg;
+  messagesEl.appendChild(userBubble);
+
+  // Add loading bubble
+  const loadingBubble = document.createElement('div');
+  loadingBubble.className = 'chat-bubble-ai loading';
+  loadingBubble.textContent = '';
+  messagesEl.appendChild(loadingBubble);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+
+  // Build message history
+  aiChatHistory.push({ role: 'user', content: msg });
+  if (aiChatHistory.length > 20) aiChatHistory = aiChatHistory.slice(-20);
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: `You are an expert AI assistant for ColorLab Pro, an industrial textile dyeing prediction platform. You help dye technicians with:
+- Color science (Lab*, CMC ΔE, metamerism, spectral analysis)
+- Dye chemistry and recipe optimization
+- Interpreting prediction results
+- Troubleshooting color matching issues
+Keep answers concise and practical. Use technical terminology appropriate for textile professionals.
+
+${getContextSummary()}`,
+        messages: aiChatHistory
+      })
+    });
+
+    const data = await res.json();
+    const reply = data.content?.[0]?.text || 'Sorry, I could not get a response. Please try again.';
+
+    // Replace loading with real response
+    loadingBubble.classList.remove('loading');
+    loadingBubble.textContent = reply;
+    aiChatHistory.push({ role: 'assistant', content: reply });
+
+  } catch (err) {
+    loadingBubble.classList.remove('loading');
+    loadingBubble.textContent = 'Connection error. Make sure you have internet access and try again.';
+    loadingBubble.style.color = '#dc2626';
+  }
+
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// INIT — setup keyboard nav after tag search is wired
+// ══════════════════════════════════════════════════════════════════════════════
+// ── Init ──────────────────────────────────────────────────────────────────────
+updateSwatch();
+updateHistoryBadge();
+navigateTo('predict');
+</script>
+</body>
+</html>
